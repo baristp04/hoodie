@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Backend API'si ve OSM harita karolarını indirmek için -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Yakındaki mekanları bulmak için konum izinleri (çalışma zamanında da istenmeli) -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <!--
+        name: Uygulama açılırken ilk çalışan sınıf (osmdroid ayarları burada).
+        networkSecurityConfig: Şifresiz HTTP'ye yalnızca 10.0.2.2 için izin verir.
+        Ekran yönü kilitlenmez (screenOrientation tanımlanmadı).
+    -->
+    <application
+        android:name=".HoodieApp"
+        android:allowBackup="false"
+        android:icon="@drawable/ic_launcher"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Hoodie">
+
+        <!-- Tek Activity: tüm ekranlar bunun içindeki Fragment'lardır -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Marka renkleri (Material 3 temasında kullanılır) -->
+    <color name="hoodie_green">#2E6B5E</color>
+    <color name="hoodie_green_light">#8FD3C1</color>
+    <color name="hoodie_amber">#B8860B</color>
+</resources>

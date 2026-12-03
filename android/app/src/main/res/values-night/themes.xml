@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Koyu mod: birincil renk daha açık tonla değiştirilir (okunabilirlik için). -->
+<resources>
+    <style name="Theme.Hoodie" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/hoodie_green_light</item>
+        <item name="colorSecondary">@color/hoodie_amber</item>
+    </style>
+</resources>

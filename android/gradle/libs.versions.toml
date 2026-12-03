@@ -1,0 +1,72 @@
+# Hoodie Android — sürüm kataloğu (version catalog).
+# Tüm bağımlılık ve eklenti sürümleri tek yerden yönetilir;
+# build.gradle.kts dosyaları burada tanımlı takma adları (libs.xxx) kullanır.
+
+[versions]
+# Not: compileSdk devenv nedeniyle 36. Bazı kütüphanelerin en yeni sürümleri
+# compileSdk 37 istediği için 36 ile uyumlu en yeni kararlı sürümde sabitlendi.
+agp = "9.5.3"
+kotlin = "2.5.0"
+ksp = "2.3.15"
+
+coreKtx = "1.18.0"   # 1.19+ compileSdk 37 ister
+appcompat = "1.8.0"
+activity = "1.13.0"
+fragment = "1.9.1"
+material = "1.14.0"
+constraintlayout = "2.2.2"
+recyclerview = "1.4.0"
+lifecycle = "2.11.1"
+navigation = "2.10.2"
+room = "2.8.5"
+
+osmdroid = "6.1.20"
+retrofit = "3.0.0"
+okhttp = "5.4.0"   # 5.5+ compileSdk 37 ister
+kotlinxSerialization = "1.13.0"
+coil = "3.5.0"   # 3.6+ compileSdk 37 ister
+
+[libraries]
+# AndroidX temel
+androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
+androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
+androidx-activity-ktx = { module = "androidx.activity:activity-ktx", version.ref = "activity" }
+androidx-fragment-ktx = { module = "androidx.fragment:fragment-ktx", version.ref = "fragment" }
+androidx-constraintlayout = { module = "androidx.constraintlayout:constraintlayout", version.ref = "constraintlayout" }
+androidx-recyclerview = { module = "androidx.recyclerview:recyclerview", version.ref = "recyclerview" }
+# Material 3 bileşenleri (View sistemi için)
+material = { module = "com.google.android.material:material", version.ref = "material" }
+
+# ViewModel / Lifecycle
+androidx-lifecycle-viewmodel-ktx = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
+androidx-lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "lifecycle" }
+
+# Navigation Component (Fragment tabanlı)
+androidx-navigation-fragment = { module = "androidx.navigation:navigation-fragment", version.ref = "navigation" }
+androidx-navigation-ui = { module = "androidx.navigation:navigation-ui", version.ref = "navigation" }
+
+# Room (yerel veritabanı; derleyici KSP ile çalışır)
+androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
+androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
+androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+
+# Harita: OpenStreetMap (Play Services gerektirmez)
+osmdroid-android = { module = "org.osmdroid:osmdroid-android", version.ref = "osmdroid" }
+
+# Ağ: Retrofit + OkHttp + kotlinx.serialization dönüştürücüsü
+retrofit = { module = "com.squareup.retrofit2:retrofit", version.ref = "retrofit" }
+retrofit-kotlinx-serialization = { module = "com.squareup.retrofit2:converter-kotlinx-serialization", version.ref = "retrofit" }
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+
+# Görsel yükleme
+coil = { module = "io.coil-kt.coil3:coil", version.ref = "coil" }
+coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+# AGP 9 Kotlin desteğini kendisi sağlar ("built-in Kotlin"); bu eklenti yalnızca
+# kök projede `apply false` ile Kotlin Gradle eklentisinin sürümünü sabitlemek için var.
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

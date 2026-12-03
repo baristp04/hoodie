@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Navigasyon grafiği: ekranlar (destination) ve aralarındaki geçişler (action).
+    Akış: Giriş -> Keşfet -> (Detay | Mekan Ekle | Kaydedilenler)
+    Kaydedilenler'den de bir mekanın detayına gidilebilir.
+    Fragment'larda geçiş: findNavController().navigate(R.id.action_..., bundle)
+-->
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/nav_graph"
+    app:startDestination="@id/authFragment">
+
+    <fragment
+        android:id="@+id/authFragment"
+        android:name="com.hoodie.app.ui.auth.AuthFragment"
+        android:label="@string/title_auth"
+        tools:layout="@layout/fragment_auth">
+        <!-- Girişten sonra geri tuşu giriş ekranına dönmesin diye Auth yığından çıkarılır -->
+        <action
+            android:id="@+id/action_auth_to_explore"
+            app:destination="@id/exploreMapFragment"
+            app:popUpTo="@id/authFragment"
+            app:popUpToInclusive="true" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/exploreMapFragment"
+        android:name="com.hoodie.app.ui.explore.ExploreMapFragment"
+        android:label="@string/title_explore"
+        tools:layout="@layout/fragment_explore_map">
+        <action
+            android:id="@+id/action_explore_to_detail"
+            app:destination="@id/placeDetailFragment" />
+        <action
+            android:id="@+id/action_explore_to_add"
+            app:destination="@id/addPlaceFragment" />
+        <action
+            android:id="@+id/action_explore_to_saved"
+            app:destination="@id/savedPlacesFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/placeDetailFragment"
+        android:name="com.hoodie.app.ui.detail.PlaceDetailFragment"
+        android:label="@string/title_place_detail"
+        tools:layout="@layout/fragment_place_detail">
+        <!-- Hangi mekanın gösterileceği; Bundle içinde "placeId" anahtarıyla gelir -->
+        <argument
+            android:name="placeId"
+            app:argType="long" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/addPlaceFragment"
+        android:name="com.hoodie.app.ui.add.AddPlaceFragment"
+        android:label="@string/title_add_place"
+        tools:layout="@layout/fragment_add_place" />
+
+    <fragment
+        android:id="@+id/savedPlacesFragment"
+        android:name="com.hoodie.app.ui.saved.SavedPlacesFragment"
+        android:label="@string/title_saved_places"
+        tools:layout="@layout/fragment_saved_places">
+        <action
+            android:id="@+id/action_saved_to_detail"
+            app:destination="@id/placeDetailFragment" />
+    </fragment>
+
+</navigation>

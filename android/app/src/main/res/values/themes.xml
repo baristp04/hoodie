@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Material 3 teması (açık/koyu moda otomatik uyum: DayNight).
+    NoActionBar: araç çubuğu activity_main.xml'deki MaterialToolbar'dır.
+-->
+<resources>
+    <style name="Theme.Hoodie" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/hoodie_green</item>
+        <item name="colorSecondary">@color/hoodie_amber</item>
+    </style>
+</resources>
