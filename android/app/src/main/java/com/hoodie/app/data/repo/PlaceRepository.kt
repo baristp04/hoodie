@@ -1,11 +1,13 @@
 package com.hoodie.app.data.repo
 
 /**
- * Mekan listeleme, ayrıntı, ekleme, fotoğraf ve yorum işlemleri.
+ * Listing, detail, creating places, uploading photos and posting reviews.
+ * Owners: Person B (list, create, photos) and Person C (detail, reviews, added after B's first push).
  *
- * Depo (repository) katmanı, ViewModel'leri veri kaynağının ayrıntılarından
- * (ağ mı, yerel veritabanı mı) soyutlar.
+ * The repository layer hides from the ViewModels where the data comes from
+ * (network or local database), so screens only ask for results.
  *
- * TODO: ApiService üzerinden yakındaki mekanları getir, mekan ekle, fotoğraf yükle, yorum ve puan gönder.
+ * TODO: use ApiClient.placeApi to fetch nearby places, create a place, upload a photo,
+ *  load a place's detail and post a review with a rating.
  */
 class PlaceRepository

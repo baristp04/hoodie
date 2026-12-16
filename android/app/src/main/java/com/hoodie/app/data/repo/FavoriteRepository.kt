@@ -1,11 +1,13 @@
 package com.hoodie.app.data.repo
 
 /**
- * Favori işlemleri: hem backend'e hem yerel Room veritabanına yazar.
+ * Favorite operations: writes both to the backend and to the local Room database.
+ * Owner: Person C.
  *
- * Depo (repository) katmanı, ViewModel'leri veri kaynağının ayrıntılarından
- * (ağ mı, yerel veritabanı mı) soyutlar.
+ * The repository layer hides from the ViewModels where the data comes from
+ * (network or local database), so screens only ask for results.
  *
- * TODO: Favori ekleme/çıkarmayı ApiService'e gönder ve FavoriteDao ile yerelde sakla; listeyi çevrimdışı için Room'dan oku.
+ * TODO: send add/remove to ApiClient.favoriteApi and mirror the change with FavoriteDao;
+ *  read the list from Room so the saved places screen also works offline.
  */
 class FavoriteRepository

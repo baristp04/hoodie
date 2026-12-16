@@ -1,0 +1,11 @@
+package com.hoodie.app.data.remote.dto
+
+// Network model for the favorites endpoints.
+// Owner: Person C. Contract: docs/API.md, section "Favoriler".
+//
+// The backend defines its own copy in backend/.../models/FavoriteDto.kt.
+// GET /favorites returns List<PlaceDto> (see PlaceDto.kt); POST and DELETE return
+// 204 with no body, so only the request model lives here.
+//
+// TODO (Phase 1): write this as a @Serializable data class:
+//   FavoriteRequest(placeId: Long)

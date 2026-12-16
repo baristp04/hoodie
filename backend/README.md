@@ -1,98 +1,96 @@
 # Hoodie Backend
 
-Ktor (Netty) ile yazılmış REST API. `0.0.0.0:8080` adresini dinler ve Neon PostgreSQL
-veritabanını kullanır. Endpoint sözleşmesi: [../docs/API.md](../docs/API.md).
+REST API built with Ktor (Netty). It listens on `0.0.0.0:8080` and uses a Neon PostgreSQL
+database. Endpoint contract: [../docs/API.md](../docs/API.md).
 
-## Dosya düzeni
+## File layout
 
 ```
 backend/
-├─ build.gradle.kts          Eklentiler ve bağımlılıklar
-├─ gradle/libs.versions.toml Tüm sürümler (version catalog)
-├─ uploads/                  Yüklenen fotoğraflar (git'e girmez), /uploads/... adresinden sunulur
+├─ build.gradle.kts          Plugins, dependencies; `run` loads .env
+├─ gradle/libs.versions.toml All versions (version catalog)
+├─ .env.example              Template for .env (copy it to .env)
+├─ uploads/                  Uploaded photos (ignored by git), served at /uploads/...
 └─ src/main/
-   ├─ resources/logback.xml  Log ayarları
+   ├─ resources/logback.xml  Logging settings
    └─ kotlin/com/hoodie/
-      ├─ Application.kt      main() ve module(): eklentileri sırayla kurar
-      ├─ plugins/            Ktor eklentileri, her biri ayrı dosyada
+      ├─ Application.kt      main() and module(): installs the plugins in order
+      ├─ plugins/            Ktor plugins, one per file
       │  ├─ Serialization.kt   JSON (kotlinx.serialization)
-      │  ├─ Security.kt        JWT doğrulama (JWT_SECRET)
-      │  ├─ StatusPages.kt     Hata → HTTP durum kodu
-      │  ├─ Database.kt        HikariCP + Exposed bağlantısı
-      │  └─ Routing.kt         Tüm rotaları bir araya getirir, /health burada
-      ├─ routes/             Özellik başına rota dosyaları (fun Route.xxxRoutes())
+      │  ├─ Security.kt        JWT verification (JWT_SECRET)
+      │  ├─ StatusPages.kt     Error → HTTP status code
+      │  ├─ Database.kt        HikariCP + Exposed connection (DATABASE_URL)
+      │  └─ Routing.kt         Collects all routes; /health lives here
+      ├─ routes/             One route file per feature (fun Route.xxxRoutes())
       │  ├─ AuthRoutes.kt      /auth/register, /auth/login
       │  ├─ PlaceRoutes.kt     /places, /places/{id}, /places/{id}/photos
       │  ├─ ReviewRoutes.kt    /places/{id}/reviews
-      │  └─ FavoriteRoutes.kt  /favorites
+      │  └─ FavoriteRoutes.kt  /favorites, /favorites/{placeId}
       ├─ db/
-      │  ├─ Tables.kt          Exposed tablo tanımları
-      │  └─ Seed.kt            Geliştirme için örnek veriler
-      └─ models/Dto.kt       İstek/yanıt modelleri (@Serializable)
+      │  ├─ Tables.kt          Exposed table definitions
+      │  └─ Seed.kt            Sample data for development
+      └─ models/             Request/response models (@Serializable), one file per feature
+         ├─ AuthDto.kt         Register, login, user
+         ├─ PlaceDto.kt        Place list, creating a place, photos
+         ├─ ReviewDto.kt       Place detail, reviews
+         └─ FavoriteDto.kt     Adding a favorite
 ```
 
-Yeni bir endpoint eklerken: modeli `models/` altına, rotayı ilgili `routes/` dosyasına yazın.
-Yeni bir rota dosyası açarsanız `plugins/Routing.kt` içinden çağırın.
+When you add an endpoint: put its models in the matching file under `models/` and its route in
+the matching file under `routes/`. The Android app has files with the same names under
+`data/remote/dto/`; field names must be identical on both sides.
+If you create a new route file, call it from `plugins/Routing.kt`.
 
-## Gereksinimler
+## Requirements
 
-- JDK 17 (`java -version` ile kontrol edin)
-- Gradle'ı ayrıca kurmanız gerekmez; `./gradlew` doğru sürümü kendisi indirir.
+- JDK 17 (check with `java -version`)
+- You do not need to install Gradle; `./gradlew` downloads the right version itself.
 
-## Ortam değişkenleri
+## Environment variables
 
-Sunucu açılırken şu değişkenleri okur. Biri eksikse hangisinin eksik olduğunu söyleyen bir
-hata verip durur.
+The server reads these variables at startup. If one is missing, it stops with an error that
+names the missing variable.
 
-| Değişken | Açıklama |
-|----------|----------|
-| `DATABASE_URL` | JDBC adresi: `jdbc:postgresql://<neon-host>/<veritabanı>?sslmode=require` |
-| `DATABASE_USER` | Veritabanı kullanıcı adı |
-| `DATABASE_PASSWORD` | Veritabanı parolası |
-| `JWT_SECRET` | JWT imzalama anahtarı (uzun, rastgele bir değer) |
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `DATABASE_URL` | yes | Neon connection string, pasted as Neon shows it: `postgresql://<user>:<password>@<host>/<db>?sslmode=require`. A JDBC URL (`jdbc:postgresql://...`) also works. |
+| `JWT_SECRET` | no | Secret used to sign login tokens. If it is not set, the server picks a random one at each start, so users have to log in again after a restart. |
+| `DATABASE_USER` | no | Overrides the user name in `DATABASE_URL`. Needed only if the URL has no credentials. |
+| `DATABASE_PASSWORD` | no | Overrides the password in `DATABASE_URL`. Needed only if the URL has no credentials. |
 
-Neon panelindeki bağlantı adresi `postgresql://kullanici:parola@host/db` biçimindedir. Başına
-`jdbc:` ekleyin, kullanıcı adını ve parolayı adresten çıkarıp ayrı değişkenlere yazın.
-
-Değerleri kök klasördeki `.env` dosyasında tutun:
+Keep the values in `backend/.env`. Start by copying the template:
 
 ```sh
-DATABASE_URL=jdbc:postgresql://...
-DATABASE_USER=...
-DATABASE_PASSWORD=...
-JWT_SECRET=...
+cp .env.example .env
 ```
-
-Gradle `.env` dosyasını kendisi okumaz; çalıştırmadan önce değişkenleri terminale yükleyin:
 
 ```sh
-# macOS / Linux (bash, zsh)
-set -a; source ../.env; set +a
+DATABASE_URL=postgresql://user:password@ep-example-123456.eu-central-1.aws.neon.tech/neondb?sslmode=require
 ```
 
-```powershell
-# Windows (PowerShell)
-Get-Content ..\.env | ForEach-Object { $k, $v = $_ -split '=', 2; if ($k) { Set-Item "env:$k" $v } }
-```
+`DATABASE_URL` is the only value you need. Add `JWT_SECRET` (e.g. from `openssl rand -base64 48`)
+only if restarting the server and logging in again gets annoying.
 
-IntelliJ IDEA'dan çalıştırıyorsanız değişkenleri Run Configuration → *Environment variables*
-alanına da girebilirsiniz.
+`./gradlew run` loads `backend/.env` by itself (see the `run` task in `build.gradle.kts`), on
+Linux, macOS and Windows alike. A variable that is already set in the shell wins over the file.
+If you start the server from IntelliJ IDEA instead, enter the variables under
+Run Configuration → *Environment variables*.
 
-## Komutlar
+## Commands
 
-Tüm komutlar `backend/` klasöründe çalıştırılır (Windows'ta `./gradlew` yerine `gradlew.bat`).
+Run every command inside `backend/` (on Windows use `gradlew.bat` instead of `./gradlew`).
 
-| Komut | Ne yapar |
-|-------|----------|
-| `./gradlew build` | Derler (testler de çalışır) |
-| `./gradlew run` | Sunucuyu `http://localhost:8080` adresinde başlatır |
-| `./gradlew clean` | Derleme çıktılarını siler |
+| Command | What it does |
+|---------|--------------|
+| `./gradlew build` | Compiles (and runs the tests) |
+| `./gradlew run` | Starts the server at `http://localhost:8080` |
+| `./gradlew clean` | Deletes build output |
 
-Sunucunun çalıştığını kontrol edin:
+Check that the server is running:
 
 ```sh
 curl http://localhost:8080/health
 # ok
 ```
 
-Android emülatörü sunucuya `http://10.0.2.2:8080/` adresinden ulaşır.
+The Android emulator reaches the server at `http://10.0.2.2:8080/`.

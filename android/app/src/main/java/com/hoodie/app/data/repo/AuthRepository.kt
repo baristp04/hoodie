@@ -1,11 +1,13 @@
 package com.hoodie.app.data.repo
 
 /**
- * Kayıt ve giriş işlemleri.
+ * Register and login operations.
+ * Owner: Person A.
  *
- * Depo (repository) katmanı, ViewModel'leri veri kaynağının ayrıntılarından
- * (ağ mı, yerel veritabanı mı) soyutlar.
+ * The repository layer hides from the ViewModels where the data comes from
+ * (network or local database), so screens only ask for results.
  *
- * TODO: ApiService (register/login) ve TokenStore'u kullanarak giriş yap, token'ı sakla, çıkış yap.
+ * TODO: use ApiClient.authApi (register/login) and TokenStore to sign in,
+ *  store the returned token, and sign out (clear the token).
  */
 class AuthRepository

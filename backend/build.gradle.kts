@@ -1,12 +1,12 @@
-// Hoodie backend — derleme betiği.
-// Sürümler gradle/libs.versions.toml dosyasından gelir.
+// Hoodie backend build script.
+// All versions come from gradle/libs.versions.toml.
 
 plugins {
-    // Kotlin/JVM derleyicisi
+    // Kotlin/JVM compiler
     alias(libs.plugins.kotlin.jvm)
-    // @Serializable sınıfları için kotlinx.serialization derleyici eklentisi
+    // kotlinx.serialization compiler plugin for @Serializable classes
     alias(libs.plugins.kotlin.serialization)
-    // `./gradlew run` görevini sağlar
+    // Provides the `./gradlew run` task
     application
 }
 
@@ -14,17 +14,17 @@ group = "com.hoodie"
 version = "0.1.0"
 
 application {
-    // main() fonksiyonu Application.kt içinde; Kotlin onu ApplicationKt sınıfına derler.
+    // main() lives in Application.kt; Kotlin compiles it into the ApplicationKt class.
     mainClass.set("com.hoodie.ApplicationKt")
 }
 
 kotlin {
-    // devenv JDK 17 sağlar; derleme de JDK 17 hedefler.
+    // devenv provides JDK 17, and the build targets JDK 17 as well.
     jvmToolchain(17)
 }
 
 dependencies {
-    // Ktor sunucu
+    // Ktor server
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.netty)
     implementation(libs.ktor.server.content.negotiation)
@@ -33,22 +33,48 @@ dependencies {
     implementation(libs.ktor.server.auth.jwt)
     implementation(libs.ktor.server.status.pages)
 
-    // Veritabanı
+    // Database
     implementation(libs.exposed.core)
     implementation(libs.exposed.jdbc)
     implementation(libs.exposed.java.time)
     implementation(libs.postgresql)
     implementation(libs.hikari)
 
-    // Güvenlik
+    // Security (password hashing)
     implementation(libs.jbcrypt)
 
-    // Loglama
+    // Logging
     implementation(libs.logback.classic)
 }
 
 tasks.named<JavaExec>("run") {
-    // `./gradlew run` sunucuyu backend/ klasöründe başlatır; böylece
-    // uploads/ göreli yolu backend/uploads klasörünü gösterir.
+    // `./gradlew run` starts the server inside backend/, so the relative path
+    // uploads/ points to backend/uploads.
     workingDir = projectDir
+
+    // Load backend/.env into the server's environment. This makes `./gradlew run` work the
+    // same way on Linux, macOS and Windows without exporting the variables by hand first.
+    // Format: one KEY=value per line; blank lines and lines starting with # are skipped,
+    // and quotes around the value are removed. A variable that is already set in the shell
+    // wins over the file, so a single value can still be overridden for one run.
+    // The values are never printed.
+    //
+    // The file is read in doFirst, i.e. when the task runs, not while Gradle configures the
+    // build. Gradle's configuration cache would otherwise keep serving the values from the
+    // first run, and edits to .env would be ignored until the cache was cleared.
+    val envFile = file(".env")
+    doFirst {
+        if (!envFile.exists()) return@doFirst
+        val task = this as JavaExec
+        envFile.readLines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") && "=" in it }
+            .forEach { line ->
+                val key = line.substringBefore("=").removePrefix("export ").trim()
+                val value = line.substringAfter("=").trim()
+                    .removeSurrounding("\"")
+                    .removeSurrounding("'")
+                if (System.getenv(key) == null) task.environment(key, value)
+            }
+    }
 }

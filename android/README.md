@@ -1,84 +1,84 @@
 # Hoodie Android
 
-Kotlin ile yazılmış Android istemcisi. View sistemi (XML + ViewBinding), Material 3,
-tek Activity + Navigation Component kullanır; Compose ve Google Play Services kullanılmaz.
-Harita osmdroid (OpenStreetMap) ile gösterilir.
+Android client written in Kotlin. It uses the View system (XML + ViewBinding), Material 3 and a
+single Activity with the Navigation Component; it does not use Compose or Google Play Services.
+The map is drawn with osmdroid (OpenStreetMap).
 
-## Dosya düzeni
+## File layout
 
 ```
 android/
-├─ build.gradle.kts            Kök: eklenti sürümleri
-├─ gradle/libs.versions.toml   Tüm sürümler (version catalog)
+├─ build.gradle.kts            Root: plugin versions
+├─ gradle/libs.versions.toml   All versions (version catalog)
 └─ app/
-   ├─ build.gradle.kts         SDK sürümleri, BuildConfig, bağımlılıklar
+   ├─ build.gradle.kts         SDK versions, BuildConfig, dependencies
    └─ src/main/
-      ├─ AndroidManifest.xml   İzinler (internet, konum), Application ve Activity
+      ├─ AndroidManifest.xml   Permissions (internet, location), Application and Activity
       ├─ res/
-      │  ├─ layout/            activity_main + her ekranın fragment_*.xml'i + liste satırları (item_*.xml)
-      │  ├─ navigation/nav_graph.xml   Ekranlar ve aralarındaki geçişler
-      │  ├─ values/            strings.xml (tüm metinler, Türkçe), themes.xml, colors.xml
-      │  └─ xml/network_security_config.xml   Şifresiz HTTP yalnızca 10.0.2.2 için açık
+      │  ├─ layout/            activity_main + one fragment_*.xml per screen + list rows (item_*.xml)
+      │  ├─ navigation/nav_graph.xml   Screens and the transitions between them
+      │  ├─ values/            strings.xml (all UI text, in Turkish), themes.xml, colors.xml
+      │  └─ xml/network_security_config.xml   Plain HTTP allowed only for 10.0.2.2
       └─ java/com/hoodie/app/
-         ├─ HoodieApp.kt       Application sınıfı (osmdroid ayarları)
-         ├─ MainActivity.kt    Tek Activity: araç çubuğu + NavHostFragment
+         ├─ HoodieApp.kt       Application class (osmdroid settings)
+         ├─ MainActivity.kt    Single Activity: toolbar + NavHostFragment
          ├─ data/
-         │  ├─ remote/         Retrofit: ApiService (endpoint'ler), ApiClient, dto/ (ağ modelleri)
-         │  ├─ local/          Room: AppDatabase, FavoritePlaceEntity, FavoriteDao (çevrimdışı favoriler)
-         │  └─ repo/           Repository'ler: ViewModel'leri ağ/yerel veri ayrıntısından ayırır
-         ├─ ui/                Her ekran kendi paketinde: XxxFragment + XxxViewModel
-         │  ├─ auth/           Giriş / kayıt
-         │  ├─ explore/        Harita ve yakındaki mekanlar
-         │  ├─ detail/         Mekan detayı (+ ReviewAdapter)
-         │  ├─ add/            Mekan ekleme
-         │  └─ saved/          Kaydedilen mekanlar (+ SavedPlacesAdapter)
-         └─ util/TokenStore.kt Giriş token'ını saklar
+         │  ├─ remote/         Retrofit: AuthApi, PlaceApi, FavoriteApi (endpoints), ApiClient,
+         │  │                  dto/ (network models: AuthDto, PlaceDto, ReviewDto, FavoriteDto)
+         │  ├─ local/          Room: AppDatabase, FavoritePlaceEntity, FavoriteDao (offline favorites)
+         │  └─ repo/           Repositories: keep ViewModels independent of network/local details
+         ├─ ui/                One package per screen: XxxFragment + XxxViewModel
+         │  ├─ auth/           Login / register
+         │  ├─ explore/        Map and nearby places
+         │  ├─ detail/         Place detail (+ ReviewAdapter)
+         │  ├─ add/            Add a place
+         │  └─ saved/          Saved places (+ SavedPlacesAdapter)
+         └─ util/TokenStore.kt Stores the login token
 ```
 
-Ekran akışı: Giriş → Keşfet → (Mekan Detayı | Mekan Ekle | Kaydedilenler). Yeni bir ekran
-eklerken `ui/` altına paket açın, `res/layout/` içine düzenini ekleyin ve `nav_graph.xml`'e
-tanımlayın.
+Screen flow: Login → Explore → (Place detail | Add place | Saved places). To add a screen,
+create a package under `ui/`, add its layout under `res/layout/` and declare it in `nav_graph.xml`.
 
-## Gereksinimler
+## Requirements
 
 - JDK 17
-- Android SDK: **platform 36** ve **build-tools 36.0.0**
-- Bir emülatör (Android Studio → Device Manager). Play Store'suz imaj yeterlidir.
+- Android SDK: **platform 36** and **build-tools 36.0.0**
+- An emulator (Android Studio → Device Manager). An image without the Play Store is enough.
 
-En kolay yol Android Studio'dur: **`android/` klasörünü** açın (depo kökünü değil). Studio
-SDK yolunu `local.properties` dosyasına kendisi yazar. Komut satırından derleyecekseniz
-`ANDROID_HOME` ortam değişkenini ayarlayın ya da `android/local.properties` dosyası oluşturun:
+The easiest way is Android Studio: open the **`android/` folder** (not the repository root).
+Studio writes the SDK path to `local.properties` by itself. To build from the command line, set
+the `ANDROID_HOME` environment variable or create `android/local.properties`:
 
 ```properties
-sdk.dir=/SDK/yolu/android-sdk
+sdk.dir=/path/to/android-sdk
 ```
 
-`local.properties` makineye özeldir ve git'e girmez.
+`local.properties` is machine-specific and ignored by git.
 
-## Komutlar
+## Commands
 
-Tüm komutlar `android/` klasöründe çalıştırılır (Windows'ta `./gradlew` yerine `gradlew.bat`).
+Run every command inside `android/` (on Windows use `gradlew.bat` instead of `./gradlew`).
 
-| Komut | Ne yapar |
-|-------|----------|
-| `./gradlew assembleDebug` | Debug APK üretir → `app/build/outputs/apk/debug/app-debug.apk` |
-| `./gradlew installDebug` | Çalışan emülatöre/cihaza kurar |
-| `./gradlew clean` | Derleme çıktılarını siler |
+| Command | What it does |
+|---------|--------------|
+| `./gradlew assembleDebug` | Builds a debug APK → `app/build/outputs/apk/debug/app-debug.apk` |
+| `./gradlew installDebug` | Installs it on the running emulator/device |
+| `./gradlew clean` | Deletes build output |
 
-Uygulamayı kurduktan sonra emülatörde **Hoodie** simgesiyle açın.
+After installing, open the app from the **Hoodie** icon on the emulator.
 
-## Backend bağlantısı
+## Connecting to the backend
 
-Uygulama API'ye `BuildConfig.API_BASE_URL` = `http://10.0.2.2:8080/` adresinden bağlanır.
-`10.0.2.2`, emülatörün içinden bilgisayarınızı gösteren özel adrestir; bu yüzden önce
-backend'i bilgisayarınızda başlatın (bkz. [../backend/README.md](../backend/README.md)).
+The app talks to the API at `BuildConfig.API_BASE_URL` = `http://10.0.2.2:8080/`.
+`10.0.2.2` is a special address that points from inside the emulator to your computer, so start
+the backend on your computer first (see [../backend/README.md](../backend/README.md)).
 
-Fiziksel cihazda bu adres çalışmaz. Cihazdan denemek için `app/build.gradle.kts` içindeki
-`API_BASE_URL` değerini ve `network_security_config.xml` içindeki izinli adresi
-bilgisayarınızın yerel ağ IP'siyle değiştirmeniz gerekir.
+This address does not work on a physical device. To test on a device, replace the `API_BASE_URL`
+value in `app/build.gradle.kts` and the allowed address in `network_security_config.xml` with
+your computer's local network IP.
 
-## Bağımlılık güncellerken dikkat
+## Updating dependencies
 
-Proje `compileSdk 36` ile derlenir. Bazı kütüphanelerin en yeni sürümleri (ör. core-ktx 1.19+,
-OkHttp 5.5+, Coil 3.6+) compileSdk 37 ister ve derleme `checkDebugAarMetadata` adımında
-hata verir. Sürüm yükseltirken `gradle/libs.versions.toml` içindeki notlara bakın.
+The project compiles with `compileSdk 36`. The newest versions of some libraries (e.g.
+core-ktx 1.19+, OkHttp 5.5+, Coil 3.6+) require compileSdk 37 and fail the build at the
+`checkDebugAarMetadata` step. Read the notes in `gradle/libs.versions.toml` before upgrading.
