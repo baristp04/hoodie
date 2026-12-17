@@ -15,7 +15,6 @@
     <string name="title_saved_places">Kaydedilenler</string>
 
     <!-- Placeholder texts (removed once the screens are written) -->
-    <string name="placeholder_auth">Giriş / Kayıt ekranı</string>
     <string name="placeholder_explore">Keşfet: yakındaki mekanlar haritası</string>
     <string name="placeholder_place_detail">Mekan detayı, fotoğraflar ve yorumlar</string>
     <string name="placeholder_add_place">Yeni mekan ekleme formu</string>
@@ -27,6 +26,27 @@
     <string name="placeholder_review_text">Yorum metni</string>
     <string name="placeholder_place_name">Mekan adı</string>
     <string name="placeholder_place_category">Kategori</string>
+
+    <!-- Auth (Person A): login / register screen -->
+    <string name="auth_headline_login">Giriş yap</string>
+    <string name="auth_headline_register">Hesap oluştur</string>
+    <string name="auth_subtitle_login">Yakındaki mekanları keşfetmek için hesabına giriş yap.</string>
+    <string name="auth_subtitle_register">Mekan eklemek, yorum yazmak ve favori kaydetmek için hesap oluştur.</string>
+    <string name="auth_hint_display_name">Görünen ad</string>
+    <string name="auth_hint_email">E-posta</string>
+    <string name="auth_hint_password">Parola</string>
+    <string name="auth_button_login">Giriş yap</string>
+    <string name="auth_button_register">Kayıt ol</string>
+    <string name="auth_toggle_to_register">Hesabın yok mu? Kayıt ol</string>
+    <string name="auth_toggle_to_login">Zaten hesabın var mı? Giriş yap</string>
+
+    <!-- Auth (Person A): form checks done on the device before sending -->
+    <string name="auth_error_email_required">E-posta adresini gir.</string>
+    <string name="auth_error_email_invalid">Geçerli bir e-posta adresi gir.</string>
+    <string name="auth_error_password_required">Parolanı gir.</string>
+    <string name="auth_error_password_short">Parola en az 6 karakter olmalı.</string>
+    <string name="auth_error_display_name_required">Görünen adını gir.</string>
+    <string name="auth_error_display_name_long">Görünen ad en fazla 100 karakter olabilir.</string>
 
     <!-- Auth (Person A): errors returned by the server or the network, mapped in AuthRepository -->
     <string name="auth_error_network">Sunucuya bağlanılamadı. İnternet bağlantını kontrol edip tekrar dene.</string>
