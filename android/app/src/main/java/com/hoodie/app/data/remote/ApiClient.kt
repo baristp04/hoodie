@@ -33,11 +33,19 @@ object ApiClient {
     }
 
     /**
-     * Adds `Authorization: Bearer <token>` to every request when a token is stored.
+     * Adds `Authorization: Bearer <token>` to every request when a token is stored, and
+     * signs the user out when the server rejects that token.
      *
      * The token is read from TokenStore at the moment the request is sent, so a token saved
      * right after login is used by the very next request, and after logout no header is sent.
      * Public endpoints (/auth/register, /auth/login, GET /places ...) simply ignore the header.
+     *
+     * 401 handling (docs/API.md, "Errors"): a 401 on any other request means the token is
+     * invalid or expired (e.g. the server restarted without JWT_SECRET). The token is then
+     * deleted; TokenStore.isLoggedIn turns false and MainActivity shows the login screen.
+     * The repository still receives the 401 as a normal error, so the calling screen does not
+     * need to handle it specially. Login and register are excluded: there a 401 only means
+     * "wrong e-mail or password", which the auth screen shows as an error.
      *
      * The header value is never logged. If an HTTP logging interceptor is ever added for
      * debugging, it must hide this header (HttpLoggingInterceptor.redactHeader("Authorization")).
@@ -52,8 +60,19 @@ object ApiClient {
                     .header("Authorization", "Bearer $token")
                     .build()
             }
-            return chain.proceed(request)
+            val response = chain.proceed(request)
+
+            if (response.code == 401 && token != null && !isLoginOrRegister(request.url.encodedPath)) {
+                // clearIfCurrent: if the user logged in again while this request was on its
+                // way, the new token is kept; only the token that was rejected is removed.
+                TokenStore.clearIfCurrent(token)
+            }
+            return response
         }
+
+        /** True for POST /auth/login and POST /auth/register, whose 401 is not about the token. */
+        private fun isLoginOrRegister(path: String): Boolean =
+            path.endsWith("/auth/login") || path.endsWith("/auth/register")
     }
 
     private val okHttpClient: OkHttpClient = OkHttpClient.Builder()

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Toolbar menu of MainActivity (Person A). "Log out" sits in the overflow (⋮) menu and is
+    hidden on the login screen; MainActivity controls its visibility.
+-->
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/action_logout"
+        android:title="@string/auth_menu_logout"
+        app:showAsAction="never" />
+</menu>

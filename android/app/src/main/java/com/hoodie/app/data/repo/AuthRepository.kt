@@ -47,6 +47,25 @@ class AuthRepository(
         }
 
     /**
+     * Asks the server whether the stored token is still accepted (GET /auth/me).
+     * MainActivity calls it once when the app starts with a stored token.
+     *
+     * - 200: nothing to do, the user stays signed in.
+     * - 401: ApiClient's interceptor has already deleted the token, which sends the user
+     *   to the login screen.
+     * - 404: the token is valid but its user was deleted from the database, so the token
+     *   is useless; it is deleted here.
+     * - Network error: the user stays signed in. Being offline is not a reason to log out,
+     *   and the next request will check the token again.
+     */
+    suspend fun checkSession() {
+        if (!isLoggedIn()) return
+        apiCall { api.me() }.onFailure { error ->
+            if (error is ApiError.Http && error.code == 404) tokenStore.clear()
+        }
+    }
+
+    /**
      * Deletes the stored token. TokenStore.isLoggedIn turns false, and MainActivity reacts
      * to that by showing the login screen with an empty back stack.
      * (The backend keeps no sessions, so there is no logout request to send.)

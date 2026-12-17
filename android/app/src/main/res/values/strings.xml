@@ -39,6 +39,7 @@
     <string name="auth_button_register">Kayıt ol</string>
     <string name="auth_toggle_to_register">Hesabın yok mu? Kayıt ol</string>
     <string name="auth_toggle_to_login">Zaten hesabın var mı? Giriş yap</string>
+    <string name="auth_menu_logout">Çıkış yap</string>
 
     <!-- Auth (Person A): form checks done on the device before sending -->
     <string name="auth_error_email_required">E-posta adresini gir.</string>

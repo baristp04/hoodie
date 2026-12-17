@@ -3,7 +3,9 @@ package com.hoodie.app.data.remote
 import com.hoodie.app.data.remote.dto.AuthResponse
 import com.hoodie.app.data.remote.dto.LoginRequest
 import com.hoodie.app.data.remote.dto.RegisterRequest
+import com.hoodie.app.data.remote.dto.UserDto
 import retrofit2.http.Body
+import retrofit2.http.GET
 import retrofit2.http.POST
 
 /**
@@ -19,8 +21,8 @@ import retrofit2.http.POST
  * for the screen with apiCall { } (see ApiError.kt).
  *
  * Paths have no leading "/" so they are appended to BuildConfig.API_BASE_URL.
- * These two endpoints are public: the Bearer header added by the interceptor is
- * ignored by the server here.
+ * Register and login are public: the Bearer header added by the interceptor is ignored
+ * by the server there. GET /auth/me is protected (🔒) and needs that header.
  */
 interface AuthApi {
 
@@ -31,4 +33,11 @@ interface AuthApi {
     /** POST /auth/login → 200 AuthResponse; 400 missing field, 401 wrong e-mail or password. */
     @POST("auth/login")
     suspend fun login(@Body body: LoginRequest): AuthResponse
+
+    /**
+     * GET /auth/me 🔒 → 200 UserDto; 401 invalid or expired token, 404 user no longer exists.
+     * Used at startup to check that the stored token is still accepted.
+     */
+    @GET("auth/me")
+    suspend fun me(): UserDto
 }
