@@ -99,8 +99,32 @@ Test accounts (sample data, not secrets):
 | `test@hoodie.dev` | `test123` | Test User |
 | `ayse@hoodie.dev` | `test123` | Ayşe |
 
-In route handlers, run database code with `dbQuery { ... }` from `plugins/Database.kt`. It moves
-the blocking JDBC call off Ktor's request threads and wraps the block in a transaction.
+## Writing routes
+
+Three helpers cover what most routes need:
+
+```kotlin
+authenticate(JWT_AUTH) {                       // 🔒 endpoints: no valid token → 401 {"error": ...}
+    post("/favorites") {
+        val userId = call.userId()             // signed-in user's id, read from the token
+        val body = call.receive<FavoriteRequest>()   // bad JSON / missing field → 400
+        val exists = dbQuery {                 // database work, off the request threads
+            !Places.selectAll().where { Places.id eq body.placeId }.empty()
+        }
+        if (!exists) throw ApiException(HttpStatusCode.NotFound, "Place not found")
+        ...
+    }
+}
+```
+
+- `authenticate(JWT_AUTH) { }` and `call.userId()` are in `plugins/Security.kt`. `call.userId()`
+  only works inside an `authenticate` block.
+- `dbQuery { }` is in `plugins/Database.kt`. It moves the blocking JDBC call off Ktor's request
+  threads and wraps the block in a transaction.
+- `throw ApiException(status, "message")` (in `plugins/StatusPages.kt`) answers with
+  `{"error": "message"}` and the given status, as described in docs/API.md. Unexpected
+  exceptions become `500 {"error": "Internal server error"}` and are logged.
+- Never log passwords or tokens, and never put them in an error message.
 
 ## Commands
 

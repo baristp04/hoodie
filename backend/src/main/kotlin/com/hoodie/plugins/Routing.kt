@@ -12,20 +12,23 @@ import io.ktor.server.routing.routing
 import java.io.File
 
 /**
- * Tüm HTTP rotalarını tek yerde toplar.
- * Her özellik kendi dosyasında `fun Route.xxxRoutes()` olarak tanımlıdır.
+ * Collects every HTTP route in one place.
+ * Each feature defines its routes in its own file as `fun Route.xxxRoutes()`.
+ *
+ * Protected routes are wrapped in `authenticate(JWT_AUTH) { ... }` inside their own
+ * feature file (see plugins/Security.kt), not here.
  */
 fun Application.configureRouting() {
     routing {
-        // Sağlık kontrolü: sunucunun ayakta olduğunu doğrulamak için.
+        // Health check: lets you confirm that the server is up (returns plain "ok").
         get("/health") {
             call.respondText("ok")
         }
 
-        // Yüklenen fotoğraflar /uploads/<dosya> adresinden statik olarak sunulur.
+        // Uploaded photos are served as static files at /uploads/<file>.
         staticFiles("/uploads", File("uploads"))
 
-        authRoutes()
+        authRoutes()      // POST /auth/register, POST /auth/login (public)
         placeRoutes()
         reviewRoutes()
         favoriteRoutes()
