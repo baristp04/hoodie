@@ -1,16 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Uygulamadaki tüm metinler (Türkçe). Koda doğrudan metin yazılmaz. -->
+<!--
+    Every text shown in the app (in Turkish). Texts are never written directly in code.
+    Each feature uses its own name prefix (e.g. auth_ for the login/register screen),
+    so team members adding strings at the same time do not clash.
+-->
 <resources>
     <string name="app_name">Hoodie</string>
 
-    <!-- Ekran başlıkları (araç çubuğunda görünür) -->
+    <!-- Screen titles (shown in the toolbar) -->
     <string name="title_auth">Giriş</string>
     <string name="title_explore">Keşfet</string>
     <string name="title_place_detail">Mekan Detayı</string>
     <string name="title_add_place">Mekan Ekle</string>
     <string name="title_saved_places">Kaydedilenler</string>
 
-    <!-- Yer tutucu metinler (ekranlar yazılınca kaldırılacak) -->
+    <!-- Placeholder texts (removed once the screens are written) -->
     <string name="placeholder_auth">Giriş / Kayıt ekranı</string>
     <string name="placeholder_explore">Keşfet: yakındaki mekanlar haritası</string>
     <string name="placeholder_place_detail">Mekan detayı, fotoğraflar ve yorumlar</string>
@@ -18,9 +22,17 @@
     <string name="placeholder_saved_places">Favori mekanlar (çevrimdışı)</string>
     <string name="placeholder_hint">Bu ekran henüz yazılmadı.</string>
 
-    <!-- Liste öğesi yer tutucuları -->
+    <!-- List item placeholders -->
     <string name="placeholder_review_author">Kullanıcı</string>
     <string name="placeholder_review_text">Yorum metni</string>
     <string name="placeholder_place_name">Mekan adı</string>
     <string name="placeholder_place_category">Kategori</string>
+
+    <!-- Auth (Person A): errors returned by the server or the network, mapped in AuthRepository -->
+    <string name="auth_error_network">Sunucuya bağlanılamadı. İnternet bağlantını kontrol edip tekrar dene.</string>
+    <string name="auth_error_invalid_credentials">E-posta veya parola hatalı.</string>
+    <string name="auth_error_email_taken">Bu e-posta adresiyle zaten bir hesap var.</string>
+    <string name="auth_error_invalid_input">Girilen bilgiler geçersiz. Lütfen kontrol et.</string>
+    <string name="auth_error_server">Sunucuda bir hata oluştu. Biraz sonra tekrar dene.</string>
+    <string name="auth_error_unknown">Beklenmeyen bir hata oluştu. Tekrar dene.</string>
 </resources>
