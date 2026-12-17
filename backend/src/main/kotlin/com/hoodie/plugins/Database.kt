@@ -1,10 +1,21 @@
 package com.hoodie.plugins
 
+import com.hoodie.db.Favorites
+import com.hoodie.db.Photos
+import com.hoodie.db.Places
+import com.hoodie.db.Reviews
+import com.hoodie.db.Users
+import com.hoodie.db.seedDatabase
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import io.ktor.server.application.Application
 import io.ktor.server.application.log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
+import org.jetbrains.exposed.v1.jdbc.SchemaUtils
+import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import java.net.URI
 import java.net.URLDecoder
 
@@ -46,10 +57,34 @@ fun Application.configureDatabase() {
     Database.connect(HikariDataSource(config))
     log.info("Database connection pool is ready.")
 
-    // TODO: create the schema once the tables are final:
-    //  transaction { SchemaUtils.create(Users, Places, Photos, Reviews, Favorites) }
-    // TODO: insert development sample data (db/Seed.kt).
+    // Create the tables (and their indexes) that do not exist yet. Tables that already exist
+    // are left untouched, so this is safe on a database whose schema was created with SQL.
+    // It does not alter existing tables: a column added to Tables.kt later must also be added
+    // to the database by hand (or the Neon branch recreated).
+    transaction {
+        SchemaUtils.create(Users, Places, Photos, Reviews, Favorites)
+    }
+
+    // Insert the sample data that is missing (idempotent, see db/Seed.kt).
+    val inserted = seedDatabase()
+    log.info("Seed data checked: $inserted new rows inserted.")
 }
+
+/**
+ * Runs a database block from a route handler.
+ *
+ * JDBC calls block the thread they run on. Ktor handles requests on a small pool of
+ * threads, so blocking them would slow every other request down. dbQuery moves the work
+ * to Dispatchers.IO (a pool meant for blocking I/O) and wraps it in a transaction:
+ *
+ *     val user = dbQuery {
+ *         Users.selectAll().where { Users.email eq email }.singleOrNull()
+ *     }
+ *
+ * Everything inside the block is one transaction: if it throws, all its changes are rolled back.
+ */
+suspend fun <T> dbQuery(block: JdbcTransaction.() -> T): T =
+    withContext(Dispatchers.IO) { transaction { block() } }
 
 /** JDBC URL plus the credentials found inside DATABASE_URL (null when the URL has none). */
 internal data class DatabaseSettings(val jdbcUrl: String, val user: String?, val password: String?)

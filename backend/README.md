@@ -76,6 +76,32 @@ Linux, macOS and Windows alike. A variable that is already set in the shell wins
 If you start the server from IntelliJ IDEA instead, enter the variables under
 Run Configuration → *Environment variables*.
 
+## Database and sample data
+
+Each developer uses their own Neon **branch** (Neon dashboard → Branches → create from `main`),
+so test data does not mix. Put that branch's connection string into your own `backend/.env`.
+
+At startup the server:
+
+1. creates the tables from `db/Tables.kt` that do not exist yet (existing tables are not changed;
+   if a column is added to `Tables.kt` later, add it to the database by hand or recreate the branch);
+2. inserts the sample data from `db/Seed.kt` that is missing. This is idempotent: restarting the
+   server never creates duplicates.
+
+Sample data: 2 users, 6 places around Kadıköy (one per category), 5 reviews and 2 favorites.
+**Place `1`** ("Moda Kahve") always exists and has two reviews, so the detail screen can be tested
+with `placeId = 1`.
+
+Test accounts (sample data, not secrets):
+
+| E-mail | Password | Display name |
+|--------|----------|--------------|
+| `test@hoodie.dev` | `test123` | Test User |
+| `ayse@hoodie.dev` | `test123` | Ayşe |
+
+In route handlers, run database code with `dbQuery { ... }` from `plugins/Database.kt`. It moves
+the blocking JDBC call off Ktor's request threads and wraps the block in a transaction.
+
 ## Commands
 
 Run every command inside `backend/` (on Windows use `gradlew.bat` instead of `./gradlew`).
