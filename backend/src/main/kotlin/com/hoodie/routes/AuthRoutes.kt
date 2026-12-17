@@ -6,12 +6,16 @@ import com.hoodie.models.LoginRequest
 import com.hoodie.models.RegisterRequest
 import com.hoodie.models.UserDto
 import com.hoodie.plugins.ApiException
+import com.hoodie.plugins.JWT_AUTH
 import com.hoodie.plugins.createToken
 import com.hoodie.plugins.dbQuery
+import com.hoodie.plugins.userId
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.auth.authenticate
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
+import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import kotlinx.coroutines.Dispatchers
@@ -33,8 +37,9 @@ private const val MAX_DISPLAY_NAME_LENGTH = 100
 private const val UNIQUE_VIOLATION = "23505"
 
 /**
- * Authentication routes (docs/API.md, section "Authentication"). Both are public:
- * they are how a client gets its token in the first place.
+ * Authentication routes (docs/API.md, section "Authentication").
+ * Register and login are public: they are how a client gets its token in the first place.
+ * GET /auth/me is protected and lets the app check that its stored token still works.
  *
  * Neither the password nor the token is ever logged. Errors are thrown as ApiException
  * and turned into {"error": "..."} by plugins/StatusPages.kt.
@@ -121,6 +126,24 @@ fun Route.authRoutes() {
             }
 
             call.respond(HttpStatusCode.OK, AuthResponse(token = createToken(row.user.id), user = row.user))
+        }
+
+        // Routes inside this block need a valid token; without one the JWT provider in
+        // plugins/Security.kt answers 401 before the handler runs.
+        authenticate(JWT_AUTH) {
+            // GET /auth/me: the signed-in user. The Android app calls it at startup when a
+            // token is stored; a 401 here makes it delete the token and show the login screen.
+            get("/me") {
+                val userId = call.userId()
+                val user = dbQuery {
+                    Users.selectAll().where { Users.id eq userId }.singleOrNull()?.let {
+                        UserDto(id = it[Users.id].value, email = it[Users.email], displayName = it[Users.displayName])
+                    }
+                    // The token is signed and still valid, but its user was deleted from the
+                    // database (e.g. a developer reset their Neon branch).
+                } ?: throw ApiException(HttpStatusCode.NotFound, "User not found")
+                call.respond(HttpStatusCode.OK, user)
+            }
         }
     }
 }

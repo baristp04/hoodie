@@ -39,7 +39,7 @@ it picks a Turkish message from `strings.xml` based on the status code.
 |------|------|
 | `400 Bad Request` | The body cannot be read, a required field is missing, or a value is invalid (e.g. rating outside 1–5, unknown category) |
 | `401 Unauthorized` | A 🔒 endpoint was called without a token, or the token is invalid or expired; wrong e-mail or password at login |
-| `404 Not Found` | The requested place does not exist |
+| `404 Not Found` | The requested place does not exist (for `GET /auth/me`: the token's user no longer exists) |
 | `409 Conflict` | The e-mail is already registered |
 | `500 Internal Server Error` | Unexpected server error (`{"error": "Internal server error"}`) |
 
@@ -88,6 +88,18 @@ The e-mail is trimmed and lowercased before the lookup, the same way as at regis
 Response `200 OK`: AuthResponse.
 
 Errors: `400` missing field · `401` wrong e-mail or password (the response does not say which one).
+
+### GET /auth/me 🔒
+Returns the signed-in user. The app calls it at startup when a token is stored, to check
+that the token is still accepted; a `401` sends the user back to the login screen.
+
+Response `200 OK`: the `user` object of AuthResponse.
+
+```json
+{ "id": 1, "email": "ali@example.com", "displayName": "Ali" }
+```
+
+Errors: `401` missing, invalid or expired token · `404` the token's user no longer exists.
 
 ## Places
 

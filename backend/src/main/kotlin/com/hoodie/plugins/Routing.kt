@@ -28,7 +28,7 @@ fun Application.configureRouting() {
         // Uploaded photos are served as static files at /uploads/<file>.
         staticFiles("/uploads", File("uploads"))
 
-        authRoutes()      // POST /auth/register, POST /auth/login (public)
+        authRoutes()      // POST /auth/register, POST /auth/login (public), GET /auth/me (protected)
         placeRoutes()
         reviewRoutes()
         favoriteRoutes()

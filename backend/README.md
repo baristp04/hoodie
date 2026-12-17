@@ -22,7 +22,7 @@ backend/
       │  ├─ Database.kt        HikariCP + Exposed connection (DATABASE_URL)
       │  └─ Routing.kt         Collects all routes; /health lives here
       ├─ routes/             One route file per feature (fun Route.xxxRoutes())
-      │  ├─ AuthRoutes.kt      /auth/register, /auth/login
+      │  ├─ AuthRoutes.kt      /auth/register, /auth/login, /auth/me
       │  ├─ PlaceRoutes.kt     /places, /places/{id}, /places/{id}/photos
       │  ├─ ReviewRoutes.kt    /places/{id}/reviews
       │  └─ FavoriteRoutes.kt  /favorites, /favorites/{placeId}
