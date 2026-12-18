@@ -25,7 +25,9 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.fragment.findNavController
 import com.hoodie.app.R
+import com.hoodie.app.data.remote.dto.PlaceDto
 import com.hoodie.app.databinding.FragmentExploreMapBinding
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -40,8 +42,8 @@ import java.io.File
 /**
  * Explore screen (Person B). Shows a pannable OpenStreetMap and obtains a foreground
  * device location only after permission is granted. Searching from the map's center
- * also works when location access is unavailable. Place markers and navigation to
- * the detail screen will build on the nearby results in Phase 2.
+ * also works when location access is unavailable. Each nearby result has its own
+ * interactive place marker that opens the detail screen with the selected place ID.
  */
 class ExploreMapFragment : Fragment() {
 
@@ -50,6 +52,13 @@ class ExploreMapFragment : Fragment() {
     private val binding get() = _binding!!
     private val viewModel: ExploreMapViewModel by viewModels()
     private var userMarker: Marker? = null
+    private val placeMarkers = mutableListOf<Marker>()
+    private var renderedPlaces: List<PlaceDto> = emptyList()
+
+    // Keep the last visible camera when the map's view is destroyed on navigation.
+    // A return from place details should preserve the zoom and the panned area.
+    private data class MapCamera(val latitude: Double, val longitude: Double, val zoom: Double)
+    private var lastCamera: MapCamera? = null
 
     // Each provider receives its own cancellation signal. A single signal cannot
     // safely hold several providers' cancellation listeners at the same time.
@@ -92,12 +101,13 @@ class ExploreMapFragment : Fragment() {
         map.setMultiTouchControls(true)
         map.zoomController.setVisibility(CustomZoomButtonsController.Visibility.SHOW_AND_FADEOUT)
 
-        // Restore the visible camera after rotation, even if the user panned away from
-        // the last searched location. A new view otherwise starts at that search center.
+        // Restore the visible camera after rotation or returning from details, even if
+        // the user panned away from the last searched location.
         val center = viewModel.state.value.searchCenter
-        val latitude = savedInstanceState?.getDouble(MAP_LATITUDE, center.latitude) ?: center.latitude
-        val longitude = savedInstanceState?.getDouble(MAP_LONGITUDE, center.longitude) ?: center.longitude
-        val zoom = savedInstanceState?.getDouble(MAP_ZOOM, DEFAULT_ZOOM) ?: DEFAULT_ZOOM
+        val previousCamera = lastCamera ?: MapCamera(center.latitude, center.longitude, DEFAULT_ZOOM)
+        val latitude = savedInstanceState?.getDouble(MAP_LATITUDE, previousCamera.latitude) ?: previousCamera.latitude
+        val longitude = savedInstanceState?.getDouble(MAP_LONGITUDE, previousCamera.longitude) ?: previousCamera.longitude
+        val zoom = savedInstanceState?.getDouble(MAP_ZOOM, previousCamera.zoom) ?: previousCamera.zoom
         map.controller.setZoom(zoom)
         map.controller.setCenter(GeoPoint(latitude, longitude))
 
@@ -152,12 +162,21 @@ class ExploreMapFragment : Fragment() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        _binding?.mapView?.let { map ->
-            outState.putDouble(MAP_LATITUDE, map.mapCenter.latitude)
-            outState.putDouble(MAP_LONGITUDE, map.mapCenter.longitude)
-            outState.putDouble(MAP_ZOOM, map.zoomLevelDouble)
+        rememberMapCamera()
+        lastCamera?.let { camera ->
+            outState.putDouble(MAP_LATITUDE, camera.latitude)
+            outState.putDouble(MAP_LONGITUDE, camera.longitude)
+            outState.putDouble(MAP_ZOOM, camera.zoom)
         }
         super.onSaveInstanceState(outState)
+    }
+
+    /** Capture camera values before the MapView detaches or the Activity saves state. */
+    private fun rememberMapCamera() {
+        _binding?.mapView?.let { map ->
+            val center = map.mapCenter
+            lastCamera = MapCamera(center.latitude, center.longitude, map.zoomLevelDouble)
+        }
     }
 
     /** Keep the permission request tied to an explicit user action on the map screen. */
@@ -285,18 +304,22 @@ class ExploreMapFragment : Fragment() {
         binding.mapView.controller.setCenter(GeoPoint(coordinates.latitude, coordinates.longitude))
     }
 
-    /** Paint a single device-position marker. Place result markers are a later feature. */
+    /** Paint the device position separately, below the interactive place markers. */
     private fun renderUserLocation(location: ExploreCoordinates?) {
         val map = binding.mapView
         if (location == null) {
-            userMarker?.let { map.overlays.remove(it) }
+            userMarker?.let { marker ->
+                map.overlays.remove(marker)
+                marker.onDetach(map)
+            }
             userMarker = null
         } else {
             val marker = userMarker ?: Marker(map).apply {
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                 icon = ContextCompat.getDrawable(requireContext(), R.drawable.explore_user_location)
                 title = getString(R.string.explore_location_marker)
-                map.overlays.add(this)
+                // Place pins draw and receive taps above the blue user location dot.
+                map.overlays.add(0, this)
                 userMarker = this
             }
             marker.position = GeoPoint(location.latitude, location.longitude)
@@ -304,8 +327,56 @@ class ExploreMapFragment : Fragment() {
         map.invalidate()
     }
 
+    /**
+     * Replace just the result markers when the nearby list changes. The ViewModel clears
+     * the list while a new search is loading or if it fails, so outdated pins disappear.
+     * Location-status changes and repeated state emissions must not duplicate the pins.
+     */
+    private fun renderPlaceMarkers(places: List<PlaceDto>) {
+        if (places == renderedPlaces) return
+        val map = binding.mapView
+        placeMarkers.forEach { marker ->
+            map.overlays.remove(marker)
+            marker.onDetach(map)
+        }
+        placeMarkers.clear()
+
+        places.forEach { place ->
+            val marker = Marker(map).apply {
+                id = place.id.toString()
+                title = place.name
+                position = GeoPoint(place.latitude, place.longitude)
+                icon = ContextCompat.getDrawable(requireContext(), R.drawable.explore_place_marker)
+                // The pin's tip lies on the place coordinates. Tapping it opens details
+                // directly, without the default osmdroid information bubble.
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                setInfoWindow(null)
+                setOnMarkerClickListener { _, _ ->
+                    openPlaceDetail(place.id)
+                    true
+                }
+            }
+            placeMarkers.add(marker)
+            map.overlays.add(marker)
+        }
+        renderedPlaces = places
+        map.invalidate()
+    }
+
+    /** Pass the database's Long ID via Role A's existing navigation graph to Role C. */
+    private fun openPlaceDetail(placeId: Long) {
+        if (_binding == null || !viewLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        val navController = findNavController()
+        // A rapid second tap or a session change may already have left Explore.
+        if (navController.currentDestination?.id == R.id.exploreMapFragment) {
+            val arguments = Bundle().apply { putLong("placeId", placeId) }
+            navController.navigate(R.id.action_explore_to_detail, arguments)
+        }
+    }
+
     private fun render(state: ExploreUiState) {
         renderUserLocation(state.userLocation)
+        renderPlaceMarkers(state.places)
         val locationMessage = when (state.locationStatus) {
             ExploreLocationStatus.PERMISSION_REQUIRED -> R.string.explore_location_permission_required
             ExploreLocationStatus.PERMISSION_DENIED,
@@ -342,8 +413,12 @@ class ExploreMapFragment : Fragment() {
 
     override fun onDestroyView() {
         cancelLocationRequest()
+        rememberMapCamera()
         binding.mapView.onDetach()
         userMarker = null
+        // onDetach disposes the overlays; a recreated view must build them again.
+        placeMarkers.clear()
+        renderedPlaces = emptyList()
         _binding = null
         super.onDestroyView()
     }
