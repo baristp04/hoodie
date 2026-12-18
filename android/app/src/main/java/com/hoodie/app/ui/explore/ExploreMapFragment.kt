@@ -29,15 +29,14 @@ import androidx.navigation.fragment.findNavController
 import com.hoodie.app.R
 import com.hoodie.app.data.remote.dto.PlaceDto
 import com.hoodie.app.databinding.FragmentExploreMapBinding
+import com.hoodie.app.ui.add.AddPlaceNavigation
+import com.hoodie.app.ui.map.configureHoodieMap
+import com.hoodie.app.ui.map.prepareMapCache
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.util.GeoPoint
-import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.overlay.Marker
-import java.io.File
 
 /**
  * Explore screen (Person B). Shows a pannable OpenStreetMap and obtains a foreground
@@ -78,14 +77,7 @@ class ExploreMapFragment : Fragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ): View {
-        // Set up an app-private, persistent tile cache before MapView creates its tile
-        // provider. No shared storage permission is needed on any supported Android version.
-        val basePath = File(requireContext().filesDir, "osmdroid")
-        val tileCache = File(basePath, "tiles").apply { mkdirs() }
-        Configuration.getInstance().apply {
-            osmdroidBasePath = basePath
-            osmdroidTileCache = tileCache
-        }
+        prepareMapCache(requireContext())
         _binding = FragmentExploreMapBinding.inflate(inflater, container, false)
         return binding.root
     }
@@ -93,13 +85,7 @@ class ExploreMapFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val map = binding.mapView
-        // Use the HTTPS OSM tile endpoint. HoodieApp already supplies the app User-Agent;
-        // tiles use osmdroid's normal HTTP-aware caching and the visible license link below.
-        map.setTileSource(
-            XYTileSource("Mapnik", 0, 19, 256, ".png", arrayOf("https://tile.openstreetmap.org/")),
-        )
-        map.setMultiTouchControls(true)
-        map.zoomController.setVisibility(CustomZoomButtonsController.Visibility.SHOW_AND_FADEOUT)
+        map.configureHoodieMap()
 
         // Restore the visible camera after rotation or returning from details, even if
         // the user panned away from the last searched location.
@@ -112,6 +98,17 @@ class ExploreMapFragment : Fragment() {
         map.controller.setCenter(GeoPoint(latitude, longitude))
 
         binding.buttonLocation.setOnClickListener { onLocationClicked() }
+        binding.buttonAddPlace.setOnClickListener {
+            val navController = findNavController()
+            if (navController.currentDestination?.id == R.id.exploreMapFragment) {
+                val mapCenter = binding.mapView.mapCenter
+                val center = ExploreCoordinates(mapCenter.latitude, mapCenter.longitude)
+                navController.navigate(
+                    R.id.action_explore_to_add,
+                    AddPlaceNavigation.arguments(center, viewModel.state.value.userLocation),
+                )
+            }
+        }
         binding.buttonSearchArea.setOnClickListener {
             val mapCenter = binding.mapView.mapCenter
             viewModel.searchNearby(ExploreCoordinates(mapCenter.latitude, mapCenter.longitude))
@@ -130,6 +127,18 @@ class ExploreMapFragment : Fragment() {
     override fun onStart() {
         super.onStart()
         val state = viewModel.state.value
+        // On returning from Add Place, search the newly saved location before any
+        // automatic location refresh can move the camera away from its marker.
+        val result = findNavController().getBackStackEntry(R.id.exploreMapFragment).savedStateHandle
+            .remove<Bundle>(AddPlaceNavigation.RESULT)
+        if (result != null) {
+            if (!hasLocationPermission()) recordPermissionMissing()
+            else if (state.locationStatus == ExploreLocationStatus.LOCATING) viewModel.locationUnavailable()
+            val coordinates = ExploreCoordinates(result.getDouble(AddPlaceNavigation.LATITUDE), result.getDouble(AddPlaceNavigation.LONGITUDE))
+            centerOn(coordinates)
+            viewModel.searchNearby(coordinates)
+            return
+        }
         if (hasLocationPermission()) {
             // Already granted on a previous visit, or granted through system settings.
             // Reuse a successful fix through rotation; restart a cancelled/pending fix.

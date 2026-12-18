@@ -1,45 +1,314 @@
 package com.hoodie.app.ui.add
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.fragment.findNavController
+import coil3.load
+import coil3.request.Disposable
+import com.hoodie.app.R
 import com.hoodie.app.databinding.FragmentAddPlaceBinding
+import com.hoodie.app.ui.explore.ExploreCoordinates
+import com.hoodie.app.ui.map.configureHoodieMap
+import com.hoodie.app.ui.map.prepareMapCache
+import kotlinx.coroutines.launch
+import org.osmdroid.events.MapEventsReceiver
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.overlay.MapEventsOverlay
+import org.osmdroid.views.overlay.Marker
 
 /**
- * Yeni mekan ekleme ekranı.
- *
- * Şu an yalnızca yer tutucu düzeni gösterir.
+ * Add place screen (Person B). The user chooses the category, location and optional
+ * photo. The retained ViewModel validates fields and manages the two API calls;
+ * this fragment renders state, handles the document picker and controls the map.
  */
 class AddPlaceFragment : Fragment() {
 
-    // ViewBinding: düzen yalnızca onCreateView ile onDestroyView arasında yaşar,
-    // bu yüzden bellek sızıntısını önlemek için onDestroyView'da null yapılır.
+    // Keep view-specific map and preview resources only for the view lifecycle.
     private var _binding: FragmentAddPlaceBinding? = null
     private val binding get() = _binding!!
-
-    // Fragment'a bağlı ViewModel (fragment-ktx'in viewModels() temsilcisi).
-    @Suppress("unused")
     private val viewModel: AddPlaceViewModel by viewModels()
+    private var locationMarker: Marker? = null
+    private var renderedPhoto: AddPlacePhoto? = null
+    private var photoRequest: Disposable? = null
+    private var rendering = false
+    private var reportedPlaceId: Long? = null
+    private var lastErrorTarget: Int? = null
+
+    // The system document picker grants access only to the explicitly chosen file,
+    // so this screen needs no broad storage or gallery permissions.
+    private val photoPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(viewModel::selectPhoto)
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ): View {
+        prepareMapCache(requireContext())
         _binding = FragmentAddPlaceBinding.inflate(inflater, container, false)
         return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        // TODO: Ad, kategori, açıklama alanları; konumu haritadan veya mevcut konumdan seç; fotoğraf seç; kaydet sonrası geri dön.
+        configureLocationMap(savedInstanceState)
+        val categories = AddPlaceCategory.entries
+        binding.inputCategory.setAdapter(ArrayAdapter(requireContext(), android.R.layout.simple_list_item_1, categories.map { getString(it.label) }))
+        binding.inputCategory.setOnItemClickListener { _, _, position, _ ->
+            viewModel.selectCategory(categories[position])
+        }
+        binding.buttonUseCurrentLocation.setOnClickListener {
+            viewModel.state.value.userLocation?.let { location ->
+                viewModel.selectLocation(location)
+                binding.locationMap.controller.setCenter(GeoPoint(location.latitude, location.longitude))
+            }
+        }
+        binding.buttonChoosePhoto.setOnClickListener {
+            try {
+                photoPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(requireContext(), R.string.add_error_photo_read, Toast.LENGTH_SHORT).show()
+            }
+        }
+        binding.buttonRemovePhoto.setOnClickListener { viewModel.removePhoto() }
+        binding.buttonSubmitPlace.setOnClickListener {
+            WindowCompat.getInsetsController(requireActivity().window, binding.root).hide(WindowInsetsCompat.Type.ime())
+            viewModel.submit()
+        }
+        binding.buttonFinishWithoutPhoto.setOnClickListener { viewModel.finishWithoutPhoto() }
+
+        // Collect only while resumed so a completed save never pops a destination
+        // while the Activity's state is saved (for example during the document picker).
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                viewModel.state.collect { render(it) }
+            }
+        }
+    }
+
+    override fun onViewStateRestored(savedInstanceState: Bundle?) {
+        super.onViewStateRestored(savedInstanceState)
+        // Android restores the EditTexts before these listeners are installed; the
+        // saved draft in the ViewModel remains the source of truth across rotation.
+        listOf(binding.inputName, binding.inputDescription, binding.inputAddress).forEach { field ->
+            field.doAfterTextChanged {
+                if (!rendering) {
+                    viewModel.updateText(
+                        binding.inputName.text?.toString().orEmpty(),
+                        binding.inputDescription.text?.toString().orEmpty(),
+                        binding.inputAddress.text?.toString().orEmpty(),
+                    )
+                }
+            }
+        }
+    }
+
+    /** The embedded map chooses one place coordinate while retaining normal pan and zoom. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun configureLocationMap(savedInstanceState: Bundle?) {
+        val map = binding.locationMap
+        map.configureHoodieMap()
+        val location = viewModel.state.value.location
+        map.controller.setZoom(savedInstanceState?.getDouble(MAP_ZOOM, DEFAULT_ZOOM) ?: DEFAULT_ZOOM)
+        map.controller.setCenter(GeoPoint(
+            savedInstanceState?.getDouble(MAP_LATITUDE, location.latitude) ?: location.latitude,
+            savedInstanceState?.getDouble(MAP_LONGITUDE, location.longitude) ?: location.longitude,
+        ))
+
+        map.overlays.add(MapEventsOverlay(object : MapEventsReceiver {
+            override fun singleTapConfirmedHelper(point: GeoPoint): Boolean {
+                viewModel.selectLocation(ExploreCoordinates(point.latitude, point.longitude))
+                return true
+            }
+
+            override fun longPressHelper(point: GeoPoint): Boolean = false
+        }))
+        locationMarker = Marker(map).apply {
+            position = GeoPoint(location.latitude, location.longitude)
+            icon = ContextCompat.getDrawable(requireContext(), R.drawable.explore_place_marker)
+            title = getString(R.string.add_location_pin)
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            setInfoWindow(null)
+            setOnMarkerClickListener { _, _ -> true }
+            map.overlays.add(this)
+        }
+
+        // Let touches on the map pan/zoom the map instead of scrolling the form.
+        // Returning false delegates the actual gesture and tap to osmdroid.
+        map.setOnTouchListener { view, event ->
+            if (!viewModel.state.value.canEditDetails) true
+            else {
+                val active = event.actionMasked != MotionEvent.ACTION_UP && event.actionMasked != MotionEvent.ACTION_CANCEL
+                view.parent.requestDisallowInterceptTouchEvent(active)
+                false
+            }
+        }
+        binding.locationMapAttribution.setOnClickListener {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, "https://www.openstreetmap.org/copyright".toUri()))
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(requireContext(), R.string.explore_error_no_browser, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun render(state: AddPlaceUiState) {
+        val navController = findNavController()
+        // Publish the confirmed place as soon as it exists, even if the user later
+        // leaves following a photo error. Explore consumes this result on return.
+        state.createdPlaceId?.let { id ->
+            if (reportedPlaceId != id) {
+                navController.previousBackStackEntry?.savedStateHandle?.set(
+                    AddPlaceNavigation.RESULT, AddPlaceNavigation.result(id, state.location),
+                )
+                reportedPlaceId = id
+            }
+        }
+        if (state.stage == AddPlaceStage.COMPLETE) {
+            if (navController.currentDestination?.id == R.id.addPlaceFragment) {
+                Toast.makeText(requireContext(), R.string.add_success, Toast.LENGTH_SHORT).show()
+                navController.popBackStack()
+            }
+            return
+        }
+
+        // Programmatic rendering must not be mistaken for a user's edits.
+        rendering = true
+        try {
+            if (binding.inputName.text?.toString() != state.name) binding.inputName.setText(state.name)
+            if (binding.inputDescription.text?.toString() != state.description) binding.inputDescription.setText(state.description)
+            if (binding.inputAddress.text?.toString() != state.address) binding.inputAddress.setText(state.address)
+            val categoryLabel = state.category?.let { getString(it.label) }.orEmpty()
+            if (binding.inputCategory.text?.toString() != categoryLabel) binding.inputCategory.setText(categoryLabel, false)
+        } finally {
+            rendering = false
+        }
+
+        binding.layoutName.error = state.nameError?.let(::getString)
+        binding.layoutCategory.error = state.categoryError?.let(::getString)
+        binding.layoutAddress.error = state.addressError?.let(::getString)
+        binding.textSavedPlace.isVisible = state.createdPlaceId != null
+        listOf(binding.layoutName, binding.layoutCategory, binding.layoutDescription, binding.layoutAddress)
+            .forEach { it.isEnabled = state.canEditDetails }
+        binding.textLocationHint.isVisible = state.canEditDetails
+        binding.buttonUseCurrentLocation.isVisible = state.canEditDetails && state.userLocation != null && hasLocationPermission()
+        binding.textSelectedLocation.text = getString(R.string.add_location_selected, state.location.latitude, state.location.longitude)
+        locationMarker?.position = GeoPoint(state.location.latitude, state.location.longitude)
+        binding.locationMap.invalidate()
+
+        renderPhoto(state)
+        val status = when {
+            state.isReadingPhoto -> R.string.add_status_reading_photo
+            state.stage == AddPlaceStage.CREATING -> R.string.add_status_creating
+            state.stage == AddPlaceStage.UPLOADING -> R.string.add_status_uploading
+            else -> null
+        }
+        binding.textSaveStatus.isVisible = status != null
+        status?.let(binding.textSaveStatus::setText)
+        binding.saveProgress.isVisible = status != null
+        binding.textSaveError.isVisible = state.saveError != null
+        state.saveError?.let(binding.textSaveError::setText)
+
+        val partiallySaved = state.createdPlaceId != null
+        binding.buttonSubmitPlace.setText(if (partiallySaved) R.string.add_button_retry_photo else R.string.add_button_save)
+        binding.buttonSubmitPlace.isEnabled = state.canEditPhoto && (!partiallySaved || state.photo != null)
+        binding.buttonFinishWithoutPhoto.isVisible = partiallySaved && !state.isSaving
+        binding.buttonFinishWithoutPhoto.isEnabled = state.canEditPhoto
+
+        // A submit can happen below the invalid text fields. Bring the first error
+        // into view once, without jumping to it on every state update.
+        val errorTarget = when {
+            state.nameError != null -> R.id.layout_name
+            state.categoryError != null -> R.id.layout_category
+            state.addressError != null -> R.id.layout_address
+            else -> null
+        }
+        if (errorTarget != null && errorTarget != lastErrorTarget) {
+            binding.addScroll.smoothScrollTo(0, binding.root.findViewById<View>(errorTarget).top)
+        }
+        lastErrorTarget = errorTarget
+    }
+
+    private fun renderPhoto(state: AddPlaceUiState) {
+        val photo = state.photo
+        if (photo !== renderedPhoto) {
+            photoRequest?.dispose()
+            photoRequest = photo?.let { binding.imagePhoto.load(it.bytes) }
+            if (photo == null) binding.imagePhoto.setImageDrawable(null)
+            renderedPhoto = photo
+        }
+        binding.imagePhoto.isVisible = photo != null
+        binding.textPhotoName.isVisible = photo != null
+        binding.textPhotoName.text = photo?.name.orEmpty()
+        binding.buttonChoosePhoto.setText(if (photo == null) R.string.add_button_choose_photo else R.string.add_button_change_photo)
+        binding.buttonChoosePhoto.isEnabled = state.canEditPhoto
+        binding.buttonRemovePhoto.isVisible = photo != null
+        binding.buttonRemovePhoto.isEnabled = state.canEditPhoto
+        binding.textPhotoError.isVisible = state.photoError != null
+        state.photoError?.let(binding.textPhotoError::setText)
+    }
+
+    private fun hasLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    override fun onResume() {
+        super.onResume()
+        binding.locationMap.onResume()
+    }
+
+    override fun onPause() {
+        binding.locationMap.onPause()
+        super.onPause()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        _binding?.locationMap?.let { map ->
+            outState.putDouble(MAP_LATITUDE, map.mapCenter.latitude)
+            outState.putDouble(MAP_LONGITUDE, map.mapCenter.longitude)
+            outState.putDouble(MAP_ZOOM, map.zoomLevelDouble)
+        }
+        super.onSaveInstanceState(outState)
     }
 
     override fun onDestroyView() {
-        super.onDestroyView()
+        photoRequest?.dispose()
+        photoRequest = null
+        renderedPhoto = null
+        binding.locationMap.onDetach()
+        locationMarker = null
+        lastErrorTarget = null
         _binding = null
+        super.onDestroyView()
+    }
+
+    companion object {
+        private const val DEFAULT_ZOOM = 15.0
+        private const val MAP_LATITUDE = "addMapLatitude"
+        private const val MAP_LONGITUDE = "addMapLongitude"
+        private const val MAP_ZOOM = "addMapZoom"
     }
 }

@@ -4,7 +4,7 @@
     Each feature uses its own name prefix (e.g. auth_ for the login/register screen),
     so team members adding strings at the same time do not clash.
 -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="tr">
     <string name="app_name">Hoodie</string>
 
     <!-- Screen titles (shown in the toolbar) -->
@@ -16,7 +16,6 @@
 
     <!-- Placeholder texts (removed once the screens are written) -->
     <string name="placeholder_place_detail">Mekan detayı, fotoğraflar ve yorumlar</string>
-    <string name="placeholder_add_place">Yeni mekan ekleme formu</string>
     <string name="placeholder_saved_places">Favori mekanlar (çevrimdışı)</string>
     <string name="placeholder_hint">Bu ekran henüz yazılmadı.</string>
 
@@ -61,6 +60,7 @@
     <string name="explore_osm_attribution">© OpenStreetMap contributors</string>
     <string name="explore_button_location">Konumumu bul</string>
     <string name="explore_button_search_area">Bu bölgede ara</string>
+    <string name="explore_button_add_place">Mekan ekle</string>
     <string name="explore_button_location_settings">Konumu aç</string>
     <string name="explore_button_permission_settings">İzin ayarları</string>
     <string name="explore_location_permission_required">Yakınını keşfetmek için konum izni ver veya haritada bir bölge ara.</string>
@@ -80,4 +80,52 @@
     <string name="explore_error_server">Sunucuda bir hata oluştu. Tekrar dene.</string>
     <string name="explore_error_unknown">Mekanlar yüklenemedi. Tekrar dene.</string>
     <string name="explore_error_no_browser">Bağlantıyı açabilecek bir uygulama bulunamadı.</string>
+
+    <!-- Add place (Person B): form fields, map location, optional photo and save results -->
+    <string name="add_hint_name">Mekan adı *</string>
+    <string name="add_hint_category">Kategori *</string>
+    <string name="add_hint_description">Açıklama (isteğe bağlı)</string>
+    <string name="add_hint_address">Adres (isteğe bağlı)</string>
+    <string name="add_category_cafe">Kafe</string>
+    <string name="add_category_restaurant">Restoran</string>
+    <string name="add_category_park">Park</string>
+    <string name="add_category_museum">Müze</string>
+    <string name="add_category_school">Okul</string>
+    <string name="add_category_other">Diğer</string>
+    <string name="add_location_title">Konum</string>
+    <string name="add_location_hint">Mekanın konumunu seçmek için haritada bir noktaya dokun.</string>
+    <string name="add_location_map_description">Mekan konumu seçme haritası</string>
+    <string name="add_location_selected">Seçilen konum: %1$.5f, %2$.5f</string>
+    <string name="add_location_pin">Seçilen mekan konumu</string>
+    <string name="add_button_current_location">Konumumu kullan</string>
+    <string name="add_photo_title">Fotoğraf (isteğe bağlı)</string>
+    <string name="add_photo_hint">JPEG, PNG veya WebP. En fazla 5 MB.</string>
+    <string name="add_photo_preview">Seçilen fotoğrafın önizlemesi</string>
+    <string name="add_button_choose_photo">Fotoğraf seç</string>
+    <string name="add_button_change_photo">Fotoğrafı değiştir</string>
+    <string name="add_button_remove_photo">Kaldır</string>
+    <string name="add_button_save">Mekanı kaydet</string>
+    <string name="add_button_retry_photo">Fotoğrafı tekrar yükle</string>
+    <string name="add_button_finish_without_photo">Fotoğrafsız tamamla</string>
+    <string name="add_status_reading_photo">Fotoğraf hazırlanıyor…</string>
+    <string name="add_status_creating">Mekan kaydediliyor…</string>
+    <string name="add_status_uploading">Fotoğraf yükleniyor…</string>
+    <string name="add_place_saved_photo_pending">Mekan kaydedildi. Fotoğraf yükleyebilir veya fotoğrafsız tamamlayabilirsin.</string>
+    <string name="add_success">Mekan eklendi.</string>
+    <string name="add_error_name_required">Mekan adını gir.</string>
+    <string name="add_error_name_length">Mekan adı 1–200 geçerli karakter olmalı.</string>
+    <string name="add_error_category_required">Bir kategori seç.</string>
+    <string name="add_error_address_length">Adres en fazla 300 geçerli karakter olabilir.</string>
+    <string name="add_error_invalid_input">Girilen bilgileri ve konumu kontrol et.</string>
+    <string name="add_error_photo_size">Fotoğraf en fazla 5 MB olabilir.</string>
+    <string name="add_error_photo_type">JPEG, PNG veya WebP biçiminde bir fotoğraf seç.</string>
+    <string name="add_error_photo_read">Fotoğraf okunamadı. Tekrar seç.</string>
+    <string name="add_error_create_network">Sunucuya bağlanılamadı. Mekan kaydını haritada kontrol edip tekrar dene.</string>
+    <string name="add_error_create_server">Mekan kaydedilemedi. Biraz sonra tekrar dene.</string>
+    <string name="add_error_create_unknown">Mekan kaydı tamamlanamadı. Tekrar dene.</string>
+    <string name="add_error_upload_network">Fotoğraf gönderilemedi. Tekrar dene.</string>
+    <string name="add_error_upload_invalid">Fotoğraf geçersiz. Başka bir fotoğraf seç.</string>
+    <string name="add_error_upload_missing_place">Kaydedilen mekan bulunamadı.</string>
+    <string name="add_error_upload_server">Fotoğraf yüklenemedi. Biraz sonra tekrar dene.</string>
+    <string name="add_error_upload_unknown">Fotoğraf yüklenemedi. Tekrar dene.</string>
 </resources>
