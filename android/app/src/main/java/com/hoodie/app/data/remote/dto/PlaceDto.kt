@@ -1,24 +1,41 @@
 package com.hoodie.app.data.remote.dto
 
-// Network models for listing places, creating a place and uploading photos.
-// Owner: Person B. Contract: docs/API.md, section "Mekanlar".
-//
-// The backend defines its own copies in backend/.../models/PlaceDto.kt. Property names
-// must match the JSON field names in docs/API.md exactly (or be mapped with @SerialName).
-//
-// TODO (Phase 1): write these as @Serializable data classes:
-//   PlaceDto(
-//       id: Long, name: String, category: String,
-//       latitude: Double, longitude: Double, address: String?,
-//       averageRating: Double?,   // null when the place has no reviews
-//       reviewCount: Int,
-//       coverPhotoUrl: String?,   // relative "/uploads/<file>"; join with BuildConfig.API_BASE_URL
-//       distanceMeters: Int?,     // null in GET /favorites
-//   )
-//   CreatePlaceRequest(
-//       name: String, description: String?, category: String,
-//       latitude: Double, longitude: Double, address: String?,
-//   )
-//   PhotoDto(id: Long, url: String)
-//
-// Allowed category values: cafe, restaurant, park, museum, school, other.
+import kotlinx.serialization.Serializable
+
+// Owner: Person B. These models mirror backend/.../models/PlaceDto.kt and docs/API.md.
+// The Android and backend projects have separate classes but share the same JSON names.
+
+/**
+ * A place in the nearby or favorite list. The map uses latitude and longitude to
+ * position it. The server rounds the rating to one decimal place and the distance
+ * to whole meters. A place without reviews or photos has a null rating or cover.
+ * Favorites have a null distance because the request has no search coordinates.
+ */
+@Serializable
+data class PlaceDto(
+    val id: Long,
+    val name: String,
+    val category: String,
+    val latitude: Double,
+    val longitude: Double,
+    val address: String?,
+    val averageRating: Double?,
+    val reviewCount: Int,
+    val coverPhotoUrl: String?,
+    val distanceMeters: Int?,
+)
+
+/** Body of POST /places. The server determines the creator from the login token. */
+@Serializable
+data class CreatePlaceRequest(
+    val name: String,
+    val description: String? = null,
+    val category: String,
+    val latitude: Double,
+    val longitude: Double,
+    val address: String? = null,
+)
+
+/** Photo URL is relative to BuildConfig.API_BASE_URL, including the /uploads/ prefix. */
+@Serializable
+data class PhotoDto(val id: Long, val url: String)

@@ -1,21 +1,18 @@
 package com.hoodie.app.data.remote
 
+import com.hoodie.app.data.remote.dto.PlaceDto
+import retrofit2.http.GET
+import retrofit2.http.Query
+
 /**
  * Retrofit interface for places, photos and reviews.
  * Owners: Person B (list, create, photos) and Person C (detail, reviews).
- * Contract: docs/API.md, sections "Mekanlar" and "Yorumlar".
+ * Contract: docs/API.md, sections "Places" and "Reviews".
  *
  * Person B pushes the first version of this file; Person C adds the detail and
  * review functions after pulling it, so the two do not edit it at the same time.
  *
- * TODO (Phase 1, Person B): declare
- *  - @GET("places") suspend fun getNearbyPlaces(
- *        @Query("lat") lat: Double, @Query("lon") lon: Double,
- *        @Query("radius") radius: Int? = null,
- *        @Query("category") category: String? = null,
- *        @Query("q") query: String? = null,
- *    ): List<PlaceDto>
- *    (Retrofit leaves out query parameters whose value is null.)
+ * TODO (Phase 2, Person B): declare
  *  - @POST("places") suspend fun createPlace(@Body body: CreatePlaceRequest): PlaceDetailDto
  *  - @Multipart @POST("places/{id}/photos") suspend fun uploadPhoto(
  *        @Path("id") placeId: Long, @Part photo: MultipartBody.Part,
@@ -28,4 +25,20 @@ package com.hoodie.app.data.remote
  *        @Path("id") placeId: Long, @Body body: CreateReviewRequest,
  *    ): ReviewDto
  */
-interface PlaceApi
+interface PlaceApi {
+
+    /**
+     * Public GET /places. Retrofit omits null query parameters, letting the server
+     * apply its default 2000-meter radius and return all categories when appropriate.
+     * The server returns at most 100 places, nearest first, and an empty list if
+     * none match. Invalid search parameters produce HTTP 400.
+     */
+    @GET("places")
+    suspend fun getNearbyPlaces(
+        @Query("lat") lat: Double,
+        @Query("lon") lon: Double,
+        @Query("radius") radius: Int? = null,
+        @Query("category") category: String? = null,
+        @Query("q") query: String? = null,
+    ): List<PlaceDto>
+}

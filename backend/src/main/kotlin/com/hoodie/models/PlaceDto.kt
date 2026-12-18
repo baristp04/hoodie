@@ -1,28 +1,44 @@
 package com.hoodie.models
 
-// Request/response models for listing places, creating a place and uploading photos.
-// Owner: Person B. Contract: docs/API.md, section "Mekanlar".
-//
-// The Android app defines its own copies of these classes in
-// android/.../data/remote/dto/PlaceDto.kt, so every field name here must match
-// the JSON field names in docs/API.md exactly (camelCase).
-//
-// TODO (Phase 1): write these as @Serializable data classes:
-//   PlaceDto(
-//       id: Long, name: String, category: String,
-//       latitude: Double, longitude: Double, address: String?,
-//       averageRating: Double?,   // null when the place has no reviews; rounded to 1 decimal
-//       reviewCount: Int,
-//       coverPhotoUrl: String?,   // first uploaded photo as "/uploads/<file>", or null
-//       distanceMeters: Int?,     // null in lists without a search location (GET /favorites)
-//   )
-//       One item of GET /places and GET /favorites.
-//   CreatePlaceRequest(
-//       name: String, description: String?, category: String,
-//       latitude: Double, longitude: Double, address: String?,
-//   )
-//       Body of POST /places. The creator comes from the JWT, never from the body.
-//   PhotoDto(id: Long, url: String)
-//       Response of POST /places/{id}/photos; also used inside PlaceDetailDto.
-//
-// Allowed category values: cafe, restaurant, park, museum, school, other.
+import kotlinx.serialization.Serializable
+
+// Owner: Person B. Keep field names and types in sync with docs/API.md and
+// android/.../data/remote/dto/PlaceDto.kt, since the Gradle projects are independent.
+
+/**
+ * One place in GET /places or GET /favorites. Coordinates use WGS84. The rating
+ * is null until the first review, and the cover is a relative upload URL or null.
+ * A nearby search supplies distance in whole meters, while favorites have no search
+ * location and therefore use null for distanceMeters.
+ */
+@Serializable
+data class PlaceDto(
+    val id: Long,
+    val name: String,
+    val category: String,
+    val latitude: Double,
+    val longitude: Double,
+    val address: String?,
+    val averageRating: Double?,
+    val reviewCount: Int,
+    val coverPhotoUrl: String?,
+    val distanceMeters: Int?,
+)
+
+/**
+ * Body of POST /places. The creator is obtained from the authenticated user.
+ * Optional description and address may be omitted or sent as null.
+ */
+@Serializable
+data class CreatePlaceRequest(
+    val name: String,
+    val description: String? = null,
+    val category: String,
+    val latitude: Double,
+    val longitude: Double,
+    val address: String? = null,
+)
+
+/** An uploaded photo, returned by the upload endpoint and included in place details. */
+@Serializable
+data class PhotoDto(val id: Long, val url: String)
