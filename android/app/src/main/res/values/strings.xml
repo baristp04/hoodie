@@ -15,7 +15,6 @@
     <string name="title_saved_places">Kaydedilenler</string>
 
     <!-- Placeholder texts (removed once the screens are written) -->
-    <string name="placeholder_explore">Keşfet: yakındaki mekanlar haritası</string>
     <string name="placeholder_place_detail">Mekan detayı, fotoğraflar ve yorumlar</string>
     <string name="placeholder_add_place">Yeni mekan ekleme formu</string>
     <string name="placeholder_saved_places">Favori mekanlar (çevrimdışı)</string>
@@ -56,4 +55,29 @@
     <string name="auth_error_invalid_input">Girilen bilgiler geçersiz. Lütfen kontrol et.</string>
     <string name="auth_error_server">Sunucuda bir hata oluştu. Biraz sonra tekrar dene.</string>
     <string name="auth_error_unknown">Beklenmeyen bir hata oluştu. Tekrar dene.</string>
+
+    <!-- Explore (Person B): map, foreground location and nearby search -->
+    <string name="explore_map_description">Keşfet haritası</string>
+    <string name="explore_osm_attribution">© OpenStreetMap contributors</string>
+    <string name="explore_button_location">Konumumu bul</string>
+    <string name="explore_button_search_area">Bu bölgede ara</string>
+    <string name="explore_button_location_settings">Konumu aç</string>
+    <string name="explore_button_permission_settings">İzin ayarları</string>
+    <string name="explore_location_permission_required">Yakınını keşfetmek için konum izni ver veya haritada bir bölge ara.</string>
+    <string name="explore_location_permission_denied">Konum izni verilmedi. Haritada bölge aramaya devam edebilirsin.</string>
+    <string name="explore_location_locating">Konumun aranıyor…</string>
+    <string name="explore_location_disabled">Cihazın konum hizmetleri kapalı.</string>
+    <string name="explore_location_unavailable">Konum alınamadı. Tekrar deneyebilir veya haritada bölge arayabilirsin.</string>
+    <string name="explore_location_found">Konumun haritada gösteriliyor.</string>
+    <string name="explore_location_approximate">Yaklaşık konumun haritada gösteriliyor.</string>
+    <string name="explore_location_marker">Konumun</string>
+    <string name="explore_places_loading">Yakındaki mekanlar aranıyor…</string>
+    <plurals name="explore_places_count">
+        <item quantity="one">Aranan bölgenin 2 km çevresinde %1$d mekan bulundu.</item>
+        <item quantity="other">Aranan bölgenin 2 km çevresinde %1$d mekan bulundu.</item>
+    </plurals>
+    <string name="explore_error_network">Sunucuya bağlanılamadı. Bölgeyi yeniden arayıp tekrar dene.</string>
+    <string name="explore_error_server">Sunucuda bir hata oluştu. Tekrar dene.</string>
+    <string name="explore_error_unknown">Mekanlar yüklenemedi. Tekrar dene.</string>
+    <string name="explore_error_no_browser">Bağlantıyı açabilecek bir uygulama bulunamadı.</string>
 </resources>
