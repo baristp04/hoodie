@@ -32,6 +32,7 @@ import com.hoodie.app.databinding.FragmentExploreMapBinding
 import com.hoodie.app.ui.add.AddPlaceNavigation
 import com.hoodie.app.ui.map.configureHoodieMap
 import com.hoodie.app.ui.map.prepareMapCache
+import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -142,7 +143,10 @@ class ExploreMapFragment : Fragment() {
         if (hasLocationPermission()) {
             // Already granted on a previous visit, or granted through system settings.
             // Reuse a successful fix through rotation; restart a cancelled/pending fix.
-            if (state.userLocation == null || state.locationStatus != ExploreLocationStatus.LOCATED) {
+            val manager = requireContext().getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            if (state.userLocation == null || state.locationStatus != ExploreLocationStatus.LOCATED ||
+                !LocationManagerCompat.isLocationEnabled(manager) || state.isPreciseLocation != hasPrecisePermission()
+            ) {
                 requestUserLocation()
             }
         } else {
@@ -407,8 +411,16 @@ class ExploreMapFragment : Fragment() {
         binding.textPlacesStatus.text = when {
             state.isLoading -> getString(R.string.explore_places_loading)
             state.placesError != null -> getString(state.placesError)
+            state.places.isEmpty() -> getString(R.string.explore_places_empty)
             else -> resources.getQuantityString(R.plurals.explore_places_count, state.places.size, state.places.size)
         }
+        binding.textPlacesStatus.setTextColor(
+            if (state.placesError != null) MaterialColors.getColor(
+                binding.textPlacesStatus, androidx.appcompat.R.attr.colorError,
+            ) else MaterialColors.getColor(
+                binding.textPlacesStatus, com.google.android.material.R.attr.colorOnSurface,
+            ),
+        )
     }
 
     /** Devices without a browser, including a plain AOSP emulator, can still display the map. */

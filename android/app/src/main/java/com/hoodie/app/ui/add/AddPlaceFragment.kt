@@ -55,6 +55,7 @@ class AddPlaceFragment : Fragment() {
     private var rendering = false
     private var reportedPlaceId: Long? = null
     private var lastErrorTarget: Int? = null
+    private var lastSaveError: Int? = null
 
     // The system document picker grants access only to the explicitly chosen file,
     // so this screen needs no broad storage or gallery permissions.
@@ -97,6 +98,9 @@ class AddPlaceFragment : Fragment() {
         binding.buttonSubmitPlace.setOnClickListener {
             WindowCompat.getInsetsController(requireActivity().window, binding.root).hide(WindowInsetsCompat.Type.ime())
             viewModel.submit()
+            // Identical validation results do not emit a new StateFlow value. A repeated
+            // submit must still bring the invalid field back into view.
+            scrollToValidationError(viewModel.state.value)
         }
         binding.buttonFinishWithoutPhoto.setOnClickListener { viewModel.finishWithoutPhoto() }
 
@@ -210,7 +214,7 @@ class AddPlaceFragment : Fragment() {
         binding.layoutName.error = state.nameError?.let(::getString)
         binding.layoutCategory.error = state.categoryError?.let(::getString)
         binding.layoutAddress.error = state.addressError?.let(::getString)
-        binding.textSavedPlace.isVisible = state.createdPlaceId != null
+        binding.textSavedPlace.isVisible = state.createdPlaceId != null && !state.isSaving
         listOf(binding.layoutName, binding.layoutCategory, binding.layoutDescription, binding.layoutAddress)
             .forEach { it.isEnabled = state.canEditDetails }
         binding.textLocationHint.isVisible = state.canEditDetails
@@ -238,6 +242,16 @@ class AddPlaceFragment : Fragment() {
         binding.buttonFinishWithoutPhoto.isVisible = partiallySaved && !state.isSaving
         binding.buttonFinishWithoutPhoto.isEnabled = state.canEditPhoto
 
+        // Error text and partial-save actions can expand the form below the previous
+        // scroll position. Keep the failure and its recovery controls visible together.
+        if (state.saveError != null && state.saveError != lastSaveError &&
+            state.nameError == null && state.categoryError == null && state.addressError == null
+        ) {
+            val scroll = binding.addScroll
+            scroll.post { scroll.smoothScrollTo(0, scroll.getChildAt(0).height) }
+        }
+        lastSaveError = state.saveError
+
         // A submit can happen below the invalid text fields. Bring the first error
         // into view once, without jumping to it on every state update.
         val errorTarget = when {
@@ -246,10 +260,18 @@ class AddPlaceFragment : Fragment() {
             state.addressError != null -> R.id.layout_address
             else -> null
         }
-        if (errorTarget != null && errorTarget != lastErrorTarget) {
-            binding.addScroll.smoothScrollTo(0, binding.root.findViewById<View>(errorTarget).top)
-        }
+        if (errorTarget != null && errorTarget != lastErrorTarget) scrollToValidationError(state)
         lastErrorTarget = errorTarget
+    }
+
+    private fun scrollToValidationError(state: AddPlaceUiState) {
+        val field = when {
+            state.nameError != null -> binding.layoutName
+            state.categoryError != null -> binding.layoutCategory
+            state.addressError != null -> binding.layoutAddress
+            else -> return
+        }
+        binding.addScroll.smoothScrollTo(0, field.top)
     }
 
     private fun renderPhoto(state: AddPlaceUiState) {
@@ -301,6 +323,7 @@ class AddPlaceFragment : Fragment() {
         binding.locationMap.onDetach()
         locationMarker = null
         lastErrorTarget = null
+        lastSaveError = null
         _binding = null
         super.onDestroyView()
     }

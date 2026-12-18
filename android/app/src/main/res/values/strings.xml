@@ -72,6 +72,7 @@
     <string name="explore_location_approximate">Yaklaşık konumun haritada gösteriliyor.</string>
     <string name="explore_location_marker">Konumun</string>
     <string name="explore_places_loading">Yakındaki mekanlar aranıyor…</string>
+    <string name="explore_places_empty">Bu bölgenin 2 km çevresinde mekan bulunamadı. Başka bir bölge ara veya mekan ekle.</string>
     <plurals name="explore_places_count">
         <item quantity="one">Aranan bölgenin 2 km çevresinde %1$d mekan bulundu.</item>
         <item quantity="other">Aranan bölgenin 2 km çevresinde %1$d mekan bulundu.</item>

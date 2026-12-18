@@ -97,12 +97,17 @@ class ExploreMapViewModel(
     }
 
     fun locationStarted() {
-        _state.update { it.copy(locationStatus = ExploreLocationStatus.LOCATING) }
+        // A previous fix is no longer presented as current while requesting a new one.
+        _state.update { it.copy(userLocation = null, isPreciseLocation = false, locationStatus = ExploreLocationStatus.LOCATING) }
     }
 
     fun locationUnavailable(disabled: Boolean = false) {
         _state.update {
-            it.copy(locationStatus = if (disabled) ExploreLocationStatus.LOCATION_DISABLED else ExploreLocationStatus.UNAVAILABLE)
+            it.copy(
+                userLocation = null,
+                isPreciseLocation = false,
+                locationStatus = if (disabled) ExploreLocationStatus.LOCATION_DISABLED else ExploreLocationStatus.UNAVAILABLE,
+            )
         }
     }
 
