@@ -1,7 +1,11 @@
 package com.hoodie.app.data.remote
 
+import com.hoodie.app.data.remote.dto.CreatePlaceRequest
+import com.hoodie.app.data.remote.dto.CreatedPlaceDto
 import com.hoodie.app.data.remote.dto.PlaceDto
+import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.POST
 import retrofit2.http.Query
 
 /**
@@ -13,7 +17,6 @@ import retrofit2.http.Query
  * review functions after pulling it, so the two do not edit it at the same time.
  *
  * TODO (Phase 2, Person B): declare
- *  - @POST("places") suspend fun createPlace(@Body body: CreatePlaceRequest): PlaceDetailDto
  *  - @Multipart @POST("places/{id}/photos") suspend fun uploadPhoto(
  *        @Path("id") placeId: Long, @Part photo: MultipartBody.Part,
  *    ): PhotoDto
@@ -41,4 +44,12 @@ interface PlaceApi {
         @Query("category") category: String? = null,
         @Query("q") query: String? = null,
     ): List<PlaceDto>
+
+    /**
+     * Protected POST /places. The shared interceptor supplies the user's token.
+     * A successful request returns HTTP 201 with the newly stored place and its ID.
+     * The server validates the fields and returns 400 or 401 when appropriate.
+     */
+    @POST("places")
+    suspend fun createPlace(@Body body: CreatePlaceRequest): CreatedPlaceDto
 }

@@ -3,16 +3,24 @@ package com.hoodie.routes
 import com.hoodie.db.Photos
 import com.hoodie.db.Places
 import com.hoodie.db.Reviews
+import com.hoodie.db.Users
+import com.hoodie.models.CreatePlaceRequest
+import com.hoodie.models.CreatedPlaceDto
 import com.hoodie.models.PlaceDto
 import com.hoodie.plugins.ApiException
+import com.hoodie.plugins.JWT_AUTH
 import com.hoodie.plugins.dbQuery
+import com.hoodie.plugins.userId
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
+import io.ktor.server.auth.authenticate
+import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
+import org.jetbrains.exposed.v1.core.CustomFunction
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.avg
@@ -20,7 +28,12 @@ import org.jetbrains.exposed.v1.core.between
 import org.jetbrains.exposed.v1.core.count
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.core.stringLiteral
+import org.jetbrains.exposed.v1.javatime.CurrentTimestamp
+import org.jetbrains.exposed.v1.javatime.JavaInstantColumnType
+import org.jetbrains.exposed.v1.javatime.JavaOffsetDateTimeColumnType
 import org.jetbrains.exposed.v1.jdbc.andWhere
+import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import kotlin.math.asin
@@ -33,6 +46,8 @@ private const val DEFAULT_RADIUS_METERS = 2_000
 private const val MAX_RADIUS_METERS = 20_000
 private const val MAX_NEARBY_PLACES = 100
 private const val EARTH_RADIUS_METERS = 6_371_000.0
+private const val MAX_PLACE_NAME_LENGTH = 200
+private const val MAX_PLACE_ADDRESS_LENGTH = 300
 private val PLACE_CATEGORIES = setOf("cafe", "restaurant", "park", "museum", "school", "other")
 
 /** Place routes, following docs/API.md, section "Places". */
@@ -50,10 +65,14 @@ fun Route.placeRoutes() {
             call.respond(HttpStatusCode.NotImplemented)
         }
 
-        // TODO (Phase 2): POST /places requires JWT authentication. Use the token's
-        // user ID as the creator when inserting a new place.
-        post {
-            call.respond(HttpStatusCode.NotImplemented)
+        // Only the verified token's user ID can become the creator of a place.
+        authenticate(JWT_AUTH) {
+            post {
+                val request = call.receive<CreatePlaceRequest>()
+                val name = validatePlaceRequest(request)
+                val created = createPlace(request, name, call.userId())
+                call.respond(HttpStatusCode.Created, created)
+            }
         }
 
         // TODO (Phase 2): POST /places/{id}/photos requires JWT authentication.
@@ -62,6 +81,85 @@ fun Route.placeRoutes() {
             call.respond(HttpStatusCode.NotImplemented)
         }
     }
+}
+
+/**
+ * Validate the API fields before opening a database transaction. The name is
+ * trimmed so a whitespace-only value cannot create a nameless place. Length limits
+ * count Unicode characters, matching PostgreSQL's varchar columns. The optional
+ * text values are preserved, including null, but PostgreSQL cannot store NUL characters.
+ */
+private fun validatePlaceRequest(request: CreatePlaceRequest): String {
+    val name = request.name.trim()
+    if (name.isEmpty() || name.codePointCount(0, name.length) > MAX_PLACE_NAME_LENGTH || '\u0000' in name) {
+        throw ApiException(HttpStatusCode.BadRequest, "Name must contain 1 to $MAX_PLACE_NAME_LENGTH valid characters")
+    }
+    if (request.category !in PLACE_CATEGORIES) {
+        throw ApiException(HttpStatusCode.BadRequest, "Unknown category")
+    }
+    if (!request.latitude.isFinite() || request.latitude !in -90.0..90.0) {
+        throw ApiException(HttpStatusCode.BadRequest, "latitude must be between -90 and 90")
+    }
+    if (!request.longitude.isFinite() || request.longitude !in -180.0..180.0) {
+        throw ApiException(HttpStatusCode.BadRequest, "longitude must be between -180 and 180")
+    }
+    val address = request.address
+    if (address != null && (address.codePointCount(0, address.length) > MAX_PLACE_ADDRESS_LENGTH || '\u0000' in address)) {
+        throw ApiException(HttpStatusCode.BadRequest, "Address must contain at most $MAX_PLACE_ADDRESS_LENGTH valid characters")
+    }
+    if (request.description?.contains('\u0000') == true) {
+        throw ApiException(HttpStatusCode.BadRequest, "Description contains an invalid character")
+    }
+    return name
+}
+
+/**
+ * Insert the place and read its persisted values in the same transaction. Lock the
+ * creator row until the new foreign-key reference is stored, so a concurrent deletion
+ * of that account cannot leave the insert with an invalid creator. The timestamp and
+ * ID both come from the database. A new place has no rating, photos or reviews.
+ */
+private suspend fun createPlace(request: CreatePlaceRequest, name: String, userId: Long): CreatedPlaceDto = dbQuery {
+    val creator = Users.select(Users.id, Users.displayName)
+        .where { Users.id eq userId }
+        .forUpdate()
+        .singleOrNull() ?: throw ApiException(HttpStatusCode.Unauthorized, "Invalid or expired token")
+
+    // The current PostgreSQL schema uses timestamp WITHOUT time zone. Store the
+    // database clock as a UTC wall-clock value explicitly, even in a non-UTC SQL
+    // session. On reads, interpret that value as UTC in SQL before JDBC converts it;
+    // reading the unzoned column as an Instant would use the JVM's local timezone.
+    val utcNow = CustomFunction("timezone", JavaInstantColumnType(), stringLiteral("UTC"), CurrentTimestamp)
+    val createdAtUtc = CustomFunction("timezone", JavaOffsetDateTimeColumnType(), stringLiteral("UTC"), Places.createdAt)
+    val id = Places.insertAndGetId {
+        it[Places.name] = name
+        it[description] = request.description
+        it[category] = request.category
+        it[latitude] = request.latitude
+        it[longitude] = request.longitude
+        it[address] = request.address
+        it[createdBy] = creator[Users.id]
+        it[createdAt] = utcNow
+    }
+    val row = Places.select(Places.name, Places.description, Places.category, Places.latitude, Places.longitude, Places.address, createdAtUtc)
+        .where { Places.id eq id }
+        .single()
+
+    CreatedPlaceDto(
+        id = id.value,
+        name = row[Places.name],
+        description = row[Places.description],
+        category = row[Places.category],
+        latitude = row[Places.latitude],
+        longitude = row[Places.longitude],
+        address = row[Places.address],
+        createdBy = CreatedPlaceDto.Creator(creator[Users.id].value, creator[Users.displayName]),
+        createdAt = row[createdAtUtc].toInstant().toString(),
+        averageRating = null,
+        reviewCount = 0,
+        photos = emptyList(),
+        reviews = emptyList(),
+    )
 }
 
 private data class NearbySearch(

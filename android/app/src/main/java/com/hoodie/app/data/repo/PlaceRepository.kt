@@ -2,6 +2,8 @@ package com.hoodie.app.data.repo
 
 import com.hoodie.app.data.remote.ApiClient
 import com.hoodie.app.data.remote.apiCall
+import com.hoodie.app.data.remote.dto.CreatePlaceRequest
+import com.hoodie.app.data.remote.dto.CreatedPlaceDto
 import com.hoodie.app.data.remote.dto.PlaceDto
 
 /**
@@ -11,7 +13,7 @@ import com.hoodie.app.data.remote.dto.PlaceDto
  * The repository layer hides from the ViewModels where the data comes from
  * (network or local database), so screens only ask for results.
  *
- * TODO: Add place creation, photo upload, place detail and review calls as those
+ * TODO: Add photo upload, place detail and review calls as those
  * endpoints are implemented by their respective owners.
  */
 class PlaceRepository {
@@ -29,5 +31,14 @@ class PlaceRepository {
         query: String? = null,
     ): Result<List<PlaceDto>> = apiCall {
         ApiClient.placeApi.getNearbyPlaces(lat, lon, radius, category, query)
+    }
+
+    /**
+     * Creates a place through the authenticated API. The result contains the server's
+     * generated ID for the next photo upload or navigation step. The shared apiCall
+     * converts HTTP and connection failures into ApiError for the add-place screen.
+     */
+    suspend fun createPlace(request: CreatePlaceRequest): Result<CreatedPlaceDto> = apiCall {
+        ApiClient.placeApi.createPlace(request)
     }
 }
