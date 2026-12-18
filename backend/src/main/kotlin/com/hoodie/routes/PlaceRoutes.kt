@@ -6,6 +6,7 @@ import com.hoodie.db.Reviews
 import com.hoodie.db.Users
 import com.hoodie.models.CreatePlaceRequest
 import com.hoodie.models.CreatedPlaceDto
+import com.hoodie.models.PhotoDto
 import com.hoodie.models.PlaceDto
 import com.hoodie.plugins.ApiException
 import com.hoodie.plugins.JWT_AUTH
@@ -13,19 +14,30 @@ import com.hoodie.plugins.dbQuery
 import com.hoodie.plugins.userId
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
+import io.ktor.http.ContentType
+import io.ktor.http.content.PartData
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.authenticate
+import io.ktor.server.request.contentType
 import io.ktor.server.request.receive
+import io.ktor.server.request.receiveMultipart
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
+import io.ktor.utils.io.readBuffer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.io.readByteArray
 import org.jetbrains.exposed.v1.core.CustomFunction
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.avg
 import org.jetbrains.exposed.v1.core.between
 import org.jetbrains.exposed.v1.core.count
+import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.stringLiteral
@@ -36,6 +48,14 @@ import org.jetbrains.exposed.v1.jdbc.andWhere
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardOpenOption
+import java.util.UUID
+import javax.imageio.ImageIO
+import javax.imageio.stream.MemoryCacheImageInputStream
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -48,7 +68,9 @@ private const val MAX_NEARBY_PLACES = 100
 private const val EARTH_RADIUS_METERS = 6_371_000.0
 private const val MAX_PLACE_NAME_LENGTH = 200
 private const val MAX_PLACE_ADDRESS_LENGTH = 300
+private const val MAX_PHOTO_BYTES = 5 * 1024 * 1024
 private val PLACE_CATEGORIES = setOf("cafe", "restaurant", "park", "museum", "school", "other")
+private val utcNow = CustomFunction("timezone", JavaInstantColumnType(), stringLiteral("UTC"), CurrentTimestamp)
 
 /** Place routes, following docs/API.md, section "Places". */
 fun Route.placeRoutes() {
@@ -73,12 +95,18 @@ fun Route.placeRoutes() {
                 val created = createPlace(request, name, call.userId())
                 call.respond(HttpStatusCode.Created, created)
             }
-        }
 
-        // TODO (Phase 2): POST /places/{id}/photos requires JWT authentication.
-        // Save the multipart photo under uploads/ and record its file name in Photos.
-        post("/{id}/photos") {
-            call.respond(HttpStatusCode.NotImplemented)
+            // Any authenticated user may attach a photo to an existing place.
+            post("/{id}/photos") {
+                val placeId = call.parameters["id"]?.toLongOrNull()
+                    ?: throw ApiException(HttpStatusCode.BadRequest, "Invalid place ID")
+                val userId = call.userId()
+                // Check the target before accepting a potentially large request. Recheck
+                // inside the insert transaction in case it disappears during the upload.
+                dbQuery { requirePhotoTarget(placeId, userId, lockRows = false) }
+                val upload = receivePhoto(call)
+                call.respond(HttpStatusCode.Created, savePhoto(placeId, userId, upload))
+            }
         }
     }
 }
@@ -129,7 +157,6 @@ private suspend fun createPlace(request: CreatePlaceRequest, name: String, userI
     // database clock as a UTC wall-clock value explicitly, even in a non-UTC SQL
     // session. On reads, interpret that value as UTC in SQL before JDBC converts it;
     // reading the unzoned column as an Instant would use the JVM's local timezone.
-    val utcNow = CustomFunction("timezone", JavaInstantColumnType(), stringLiteral("UTC"), CurrentTimestamp)
     val createdAtUtc = CustomFunction("timezone", JavaOffsetDateTimeColumnType(), stringLiteral("UTC"), Places.createdAt)
     val id = Places.insertAndGetId {
         it[Places.name] = name
@@ -161,6 +188,174 @@ private suspend fun createPlace(request: CreatePlaceRequest, name: String, userI
         reviews = emptyList(),
     )
 }
+
+/** Reject a removed user or an unknown place. Lock both rows during the final insert. */
+private fun requirePhotoTarget(placeId: Long, userId: Long, lockRows: Boolean): EntityID<Long> {
+    val user = Users.select(Users.id).where { Users.id eq userId }
+    val place = Places.select(Places.id).where { Places.id eq placeId }
+    if (lockRows) {
+        user.forUpdate()
+        place.forUpdate()
+    }
+    if (user.empty()) throw ApiException(HttpStatusCode.Unauthorized, "Invalid or expired token")
+    return place.singleOrNull()?.get(Places.id)
+        ?: throw ApiException(HttpStatusCode.NotFound, "Place not found")
+}
+
+private enum class PhotoFormat(val extension: String, val mediaType: ContentType) {
+    JPEG("jpg", ContentType.Image.JPEG),
+    PNG("png", ContentType.Image.PNG),
+    WEBP("webp", ContentType.Image.WEBP),
+}
+
+private data class UploadedPhoto(val bytes: ByteArray, val format: PhotoFormat)
+
+/**
+ * Read exactly one file part named photo. Limit the parser and the actual stream,
+ * even when the client uses chunked transfer or supplies an incorrect Content-Length.
+ * Nothing is written to disk until every part and the image format have been checked.
+ */
+private suspend fun receivePhoto(call: ApplicationCall): UploadedPhoto {
+    var upload: UploadedPhoto? = null
+    try {
+        if (!call.request.contentType().match(ContentType.MultiPart.FormData)) {
+            throw ApiException(HttpStatusCode.BadRequest, "Expected multipart/form-data")
+        }
+        val multipart = call.receiveMultipart(formFieldLimit = MAX_PHOTO_BYTES.toLong() + 1)
+        while (true) {
+            val part = multipart.readPart() ?: break
+            try {
+                if (part !is PartData.FileItem || part.name != "photo" || upload != null) {
+                    throw ApiException(HttpStatusCode.BadRequest, "Send exactly one file in the photo part")
+                }
+                val bytes = part.provider().readBuffer(MAX_PHOTO_BYTES.toLong() + 1).readByteArray()
+                if (bytes.size > MAX_PHOTO_BYTES) {
+                    throw ApiException(HttpStatusCode.BadRequest, "Photo must be at most 5 MB")
+                }
+                val format = identifyPhotoFormat(bytes)
+                    ?: throw ApiException(HttpStatusCode.BadRequest, "Photo must be a JPEG, PNG or WebP image")
+                // Some file pickers only provide application/octet-stream or no MIME
+                // type. Accept those based on the verified bytes; reject contradictory
+                // or explicitly unsupported MIME types.
+                val declaredType = part.contentType?.withoutParameters()
+                if (declaredType != null && declaredType != ContentType.Application.OctetStream &&
+                    !declaredType.match(format.mediaType)
+                ) {
+                    throw ApiException(HttpStatusCode.BadRequest, "Photo content type does not match its image format")
+                }
+                upload = UploadedPhoto(bytes, format)
+            } finally {
+                part.release()
+            }
+        }
+    } catch (_: IOException) {
+        // Ktor's multipart parser also throws IOException for truncated or oversized
+        // input. Keep malformed client input in the contract's JSON 400 response.
+        throw ApiException(HttpStatusCode.BadRequest, "Invalid multipart photo or photo exceeds 5 MB")
+    } catch (_: IllegalArgumentException) {
+        throw ApiException(HttpStatusCode.BadRequest, "Invalid multipart photo")
+    }
+    return upload ?: throw ApiException(HttpStatusCode.BadRequest, "Photo file is required")
+}
+
+/**
+ * Recognize images by their bytes, not the submitted filename. JPEG and PNG have
+ * standard headers and end markers; ImageIO reads only their dimensions to reject
+ * broken headers without decompressing potentially large images. WebP uses a RIFF
+ * container, whose declared length and image chunks can be checked without a decoder.
+ */
+private fun identifyPhotoFormat(bytes: ByteArray): PhotoFormat? = when {
+    bytes.size >= 4 && bytes[0] == 0xff.toByte() && bytes[1] == 0xd8.toByte() && bytes[2] == 0xff.toByte() &&
+        bytes[bytes.size - 2] == 0xff.toByte() && bytes.last() == 0xd9.toByte() && hasReadableImageHeader(bytes) -> PhotoFormat.JPEG
+
+    bytes.size >= 45 && bytes.copyOfRange(0, 8).contentEquals(byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) &&
+        bytes.hasAscii(bytes.size - 8, "IEND") && hasReadableImageHeader(bytes) -> PhotoFormat.PNG
+
+    isWebP(bytes) -> PhotoFormat.WEBP
+    else -> null
+}
+
+/** Inspect metadata only; allocating a full raster would allow decompression bombs. */
+private fun hasReadableImageHeader(bytes: ByteArray): Boolean = try {
+    MemoryCacheImageInputStream(ByteArrayInputStream(bytes)).use { input ->
+        val readers = ImageIO.getImageReaders(input)
+        if (!readers.hasNext()) return@use false
+        val reader = readers.next()
+        try {
+            reader.setInput(input, true, true)
+            reader.getWidth(0) > 0 && reader.getHeight(0) > 0
+        } finally {
+            reader.dispose()
+        }
+    }
+} catch (_: IOException) {
+    false
+}
+
+/** Check the bounded RIFF container and the presence of an image or animation frame. */
+private fun isWebP(bytes: ByteArray): Boolean {
+    if (bytes.size < 20 || !bytes.hasAscii(0, "RIFF") || !bytes.hasAscii(8, "WEBP") ||
+        bytes.littleEndianSize(4) != bytes.size.toLong() - 8
+    ) return false
+
+    var offset = 12
+    var hasImage = false
+    while (offset + 8 <= bytes.size) {
+        val chunkSize = bytes.littleEndianSize(offset + 4)
+        val next = offset + 8L + chunkSize + (chunkSize and 1L)
+        if (next > bytes.size) return false
+        // VP8 and VP8L have fixed header signatures. Animated extended WebP stores
+        // each encoded frame inside an ANMF chunk with its own 16-byte frame header.
+        hasImage = hasImage || when {
+            bytes.hasAscii(offset, "VP8 ") -> chunkSize >= 10 && bytes[offset + 11] == 0x9d.toByte() &&
+                bytes[offset + 12] == 0x01.toByte() && bytes[offset + 13] == 0x2a.toByte()
+            bytes.hasAscii(offset, "VP8L") -> chunkSize >= 5 && bytes[offset + 8] == 0x2f.toByte()
+            bytes.hasAscii(offset, "ANMF") -> chunkSize > 16
+            else -> false
+        }
+        offset = next.toInt()
+    }
+    return offset == bytes.size && hasImage
+}
+
+private fun ByteArray.hasAscii(offset: Int, text: String): Boolean =
+    offset >= 0 && offset + text.length <= size && text.indices.all { this[offset + it] == text[it].code.toByte() }
+
+private fun ByteArray.littleEndianSize(offset: Int): Long =
+    (0..3).sumOf { (this[offset + it].toLong() and 0xffL) shl (it * 8) }
+
+/**
+ * Save the validated bytes under a server-generated, exclusive filename. The disk
+ * write is outside Exposed's retriable SQL transaction. If the insert fails, delete
+ * only this upload's file. Once storage begins, finish the file/DB operation even if
+ * the client disconnects so a committed photo never loses its file on cancellation.
+ */
+private suspend fun savePhoto(placeId: Long, userId: Long, upload: UploadedPhoto): PhotoDto =
+    withContext(Dispatchers.IO + NonCancellable) {
+        val directory = Files.createDirectories(Path.of("uploads"))
+        val fileName = "${UUID.randomUUID()}.${upload.format.extension}"
+        val file = Files.createFile(directory.resolve(fileName))
+        try {
+            Files.write(file, upload.bytes, StandardOpenOption.WRITE)
+            dbQuery {
+                val target = requirePhotoTarget(placeId, userId, lockRows = true)
+                val id = Photos.insertAndGetId {
+                    it[Photos.placeId] = target
+                    it[filePath] = fileName
+                    it[createdAt] = utcNow
+                }.value
+                PhotoDto(id, "/uploads/$fileName")
+            }
+        } catch (failure: Throwable) {
+            // Keep the original error for StatusPages and attach any cleanup error.
+            try {
+                Files.deleteIfExists(file)
+            } catch (cleanup: IOException) {
+                failure.addSuppressed(cleanup)
+            }
+            throw failure
+        }
+    }
 
 private data class NearbySearch(
     val latitude: Double,

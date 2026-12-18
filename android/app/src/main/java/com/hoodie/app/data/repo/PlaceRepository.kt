@@ -4,7 +4,10 @@ import com.hoodie.app.data.remote.ApiClient
 import com.hoodie.app.data.remote.apiCall
 import com.hoodie.app.data.remote.dto.CreatePlaceRequest
 import com.hoodie.app.data.remote.dto.CreatedPlaceDto
+import com.hoodie.app.data.remote.dto.PhotoDto
 import com.hoodie.app.data.remote.dto.PlaceDto
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 
 /**
  * Listing, detail, creating places, uploading photos and posting reviews.
@@ -13,7 +16,7 @@ import com.hoodie.app.data.remote.dto.PlaceDto
  * The repository layer hides from the ViewModels where the data comes from
  * (network or local database), so screens only ask for results.
  *
- * TODO: Add photo upload, place detail and review calls as those
+ * TODO: Add place detail and review calls as those
  * endpoints are implemented by their respective owners.
  */
 class PlaceRepository {
@@ -40,5 +43,15 @@ class PlaceRepository {
      */
     suspend fun createPlace(request: CreatePlaceRequest): Result<CreatedPlaceDto> = apiCall {
         ApiClient.placeApi.createPlace(request)
+    }
+
+    /**
+     * Upload one photo to an existing place using the same authenticated client.
+     * The caller supplies the image body with its media type. Build the multipart
+     * part here so the UI never needs to know the API's required field name.
+     */
+    suspend fun uploadPhoto(placeId: Long, fileName: String, body: RequestBody): Result<PhotoDto> = apiCall {
+        val part = MultipartBody.Part.createFormData("photo", fileName, body)
+        ApiClient.placeApi.uploadPhoto(placeId, part)
     }
 }

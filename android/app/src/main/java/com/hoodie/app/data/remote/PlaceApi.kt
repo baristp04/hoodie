@@ -2,10 +2,15 @@ package com.hoodie.app.data.remote
 
 import com.hoodie.app.data.remote.dto.CreatePlaceRequest
 import com.hoodie.app.data.remote.dto.CreatedPlaceDto
+import com.hoodie.app.data.remote.dto.PhotoDto
 import com.hoodie.app.data.remote.dto.PlaceDto
+import okhttp3.MultipartBody
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.Part
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 /**
@@ -15,12 +20,6 @@ import retrofit2.http.Query
  *
  * Person B pushes the first version of this file; Person C adds the detail and
  * review functions after pulling it, so the two do not edit it at the same time.
- *
- * TODO (Phase 2, Person B): declare
- *  - @Multipart @POST("places/{id}/photos") suspend fun uploadPhoto(
- *        @Path("id") placeId: Long, @Part photo: MultipartBody.Part,
- *    ): PhotoDto
- *    (The part must be named "photo": MultipartBody.Part.createFormData("photo", fileName, body).)
  *
  * TODO (Phase 1, Person C): declare
  *  - @GET("places/{id}") suspend fun getPlace(@Path("id") id: Long): PlaceDetailDto
@@ -52,4 +51,9 @@ interface PlaceApi {
      */
     @POST("places")
     suspend fun createPlace(@Body body: CreatePlaceRequest): CreatedPlaceDto
+
+    /** Protected multipart upload. The repository builds the single photo part. */
+    @Multipart
+    @POST("places/{id}/photos")
+    suspend fun uploadPhoto(@Path("id") placeId: Long, @Part photo: MultipartBody.Part): PhotoDto
 }
