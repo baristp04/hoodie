@@ -14,16 +14,47 @@
     <string name="title_add_place">Mekan Ekle</string>
     <string name="title_saved_places">Kaydedilenler</string>
 
-    <!-- Placeholder texts (removed once the screens are written) -->
-    <string name="placeholder_place_detail">Mekan detayı, fotoğraflar ve yorumlar</string>
-    <string name="placeholder_saved_places">Favori mekanlar (çevrimdışı)</string>
-    <string name="placeholder_hint">Bu ekran henüz yazılmadı.</string>
+    <!-- Place detail (Person C): details, photo, rating, reviews, review form and favorite button -->
+    <string name="detail_loading">Mekan yükleniyor…</string>
+    <string name="detail_button_retry">Tekrar dene</string>
+    <string name="detail_error_network">Sunucuya bağlanılamadı. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="detail_error_not_found">Bu mekan bulunamadı. Silinmiş olabilir.</string>
+    <string name="detail_error_server">Sunucuda bir hata oluştu. Tekrar dene.</string>
+    <string name="detail_error_unknown">Mekan yüklenemedi. Tekrar dene.</string>
+    <string name="detail_offline_copy">Çevrimdışı kopya gösteriliyor. Yorumlar ve fotoğraflar yüklenemedi.</string>
+    <string name="detail_photo_description">Mekan fotoğrafı</string>
+    <string name="detail_rating_none">Henüz puan yok</string>
+    <string name="detail_rating_format">%1$.1f ★ · %2$d yorum</string>
+    <string name="detail_created_by">Ekleyen: %1$s</string>
+    <string name="detail_button_favorite_add">Favorilere ekle</string>
+    <string name="detail_button_favorite_remove">Favorilerden çıkar</string>
+    <string name="detail_favorite_added">Favorilere eklendi.</string>
+    <string name="detail_favorite_removed">Favorilerden çıkarıldı.</string>
+    <string name="detail_favorite_queued">Bağlantı yok: değişiklik cihaza kaydedildi, bağlantı gelince eşitlenecek.</string>
+    <string name="detail_reviews_title">Yorumlar</string>
+    <string name="detail_reviews_empty">Henüz yorum yok. İlk yorumu sen yaz.</string>
+    <string name="detail_review_form_title">Yorum yaz</string>
+    <string name="detail_review_rating_description">Puanın</string>
+    <string name="detail_review_hint">Yorumun (isteğe bağlı)</string>
+    <string name="detail_review_button_send">Gönder</string>
+    <string name="detail_review_posted">Yorumun eklendi.</string>
+    <string name="detail_review_error_rating">Önce 1–5 arası bir puan seç.</string>
+    <string name="detail_review_error_length">Yorum en fazla 1000 karakter olabilir.</string>
+    <string name="detail_review_error_network">Yorum gönderilemedi. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="detail_review_error_server">Sunucuda bir hata oluştu. Biraz sonra tekrar dene.</string>
+    <string name="detail_review_error_unknown">Yorum gönderilemedi. Tekrar dene.</string>
+    <string name="detail_review_item_rating">%1$d / 5</string>
 
-    <!-- List item placeholders -->
-    <string name="placeholder_review_author">Kullanıcı</string>
-    <string name="placeholder_review_text">Yorum metni</string>
-    <string name="placeholder_place_name">Mekan adı</string>
-    <string name="placeholder_place_category">Kategori</string>
+    <!-- Saved places (Person C): offline favorites list -->
+    <string name="saved_menu_open">Kaydedilenler</string>
+    <string name="saved_empty">Henüz favori mekanın yok. Bir mekanın detayında favori düğmesine dokun.</string>
+    <string name="saved_button_sync">Eşitle</string>
+    <string name="saved_sync_failed">Sunucuyla eşitlenemedi. Cihazdaki kopya gösteriliyor.</string>
+    <string name="saved_sync_done">Liste güncellendi.</string>
+    <string name="saved_pending">Eşitlenmeyi bekliyor</string>
+    <string name="saved_cover_description">Mekan kapak fotoğrafı</string>
+    <string name="saved_rating_none">Henüz puan yok</string>
+    <string name="saved_rating_format">%1$.1f ★ · %2$d yorum</string>
 
     <!-- Auth (Person A): login / register screen -->
     <string name="auth_headline_login">Giriş yap</string>

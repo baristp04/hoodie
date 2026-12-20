@@ -3,9 +3,12 @@ package com.hoodie.app.data.repo
 import com.hoodie.app.data.remote.ApiClient
 import com.hoodie.app.data.remote.apiCall
 import com.hoodie.app.data.remote.dto.CreatePlaceRequest
+import com.hoodie.app.data.remote.dto.CreateReviewRequest
 import com.hoodie.app.data.remote.dto.CreatedPlaceDto
 import com.hoodie.app.data.remote.dto.PhotoDto
+import com.hoodie.app.data.remote.dto.PlaceDetailDto
 import com.hoodie.app.data.remote.dto.PlaceDto
+import com.hoodie.app.data.remote.dto.ReviewDto
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 
@@ -53,5 +56,22 @@ class PlaceRepository {
     suspend fun uploadPhoto(placeId: Long, fileName: String, body: RequestBody): Result<PhotoDto> = apiCall {
         val part = MultipartBody.Part.createFormData("photo", fileName, body)
         ApiClient.placeApi.uploadPhoto(placeId, part)
+    }
+
+    /**
+     * Person C: loads one place with its photos and reviews for the detail screen.
+     * A missing place arrives as ApiError.Http with code 404.
+     */
+    suspend fun placeDetail(placeId: Long): Result<PlaceDetailDto> = apiCall {
+        ApiClient.placeApi.getPlace(placeId)
+    }
+
+    /**
+     * Person C: posts a review. The comment is trimmed and an empty comment is sent as
+     * null, because the contract allows a rating-only review but not an empty text.
+     */
+    suspend fun addReview(placeId: Long, rating: Int, comment: String?): Result<ReviewDto> = apiCall {
+        val cleanComment = comment?.trim()?.takeIf { it.isNotEmpty() }
+        ApiClient.placeApi.addReview(placeId, CreateReviewRequest(rating, cleanComment))
     }
 }

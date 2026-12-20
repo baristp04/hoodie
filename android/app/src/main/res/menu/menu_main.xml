@@ -6,6 +6,12 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <!-- Person C: opens the saved places screen; MainActivity shows it only on the map screen -->
+    <item
+        android:id="@+id/action_saved"
+        android:title="@string/saved_menu_open"
+        app:showAsAction="never" />
+
     <item
         android:id="@+id/action_logout"
         android:title="@string/auth_menu_logout"

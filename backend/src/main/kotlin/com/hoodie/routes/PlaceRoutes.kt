@@ -82,9 +82,14 @@ fun Route.placeRoutes() {
             call.respond(findNearbyPlaces(search))
         }
 
-        // TODO (Person C): GET /places/{id} returns place details, photos, rating and reviews.
+        // Place details with photos, rating and reviews (Person C). Public, no token needed.
+        // The queries live in PlaceDetailQueries.kt.
         get("/{id}") {
-            call.respond(HttpStatusCode.NotImplemented)
+            val id = call.parameters["id"]?.toLongOrNull()
+                ?: throw ApiException(HttpStatusCode.BadRequest, "Invalid place ID")
+            val detail = dbQuery { loadPlaceDetail(id) }
+                ?: throw ApiException(HttpStatusCode.NotFound, "Place not found")
+            call.respond(detail)
         }
 
         // Only the verified token's user ID can become the creator of a place.

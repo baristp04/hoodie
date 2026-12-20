@@ -1,9 +1,12 @@
 package com.hoodie.app.data.remote
 
 import com.hoodie.app.data.remote.dto.CreatePlaceRequest
+import com.hoodie.app.data.remote.dto.CreateReviewRequest
 import com.hoodie.app.data.remote.dto.CreatedPlaceDto
 import com.hoodie.app.data.remote.dto.PhotoDto
+import com.hoodie.app.data.remote.dto.PlaceDetailDto
 import com.hoodie.app.data.remote.dto.PlaceDto
+import com.hoodie.app.data.remote.dto.ReviewDto
 import okhttp3.MultipartBody
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -56,4 +59,12 @@ interface PlaceApi {
     @Multipart
     @POST("places/{id}/photos")
     suspend fun uploadPhoto(@Path("id") placeId: Long, @Part photo: MultipartBody.Part): PhotoDto
+
+    /** Person C: details of one place with its photos and reviews (public endpoint). */
+    @GET("places/{id}")
+    suspend fun getPlace(@Path("id") placeId: Long): PlaceDetailDto
+
+    /** Person C: protected. Adds a review; the author is taken from the token. */
+    @POST("places/{id}/reviews")
+    suspend fun addReview(@Path("id") placeId: Long, @Body body: CreateReviewRequest): ReviewDto
 }

@@ -102,9 +102,17 @@ class MainActivity : AppCompatActivity() {
             override fun onPrepareMenu(menu: Menu) {
                 menu.findItem(R.id.action_logout)?.isVisible =
                     navController.currentDestination?.id != R.id.authFragment
+                // Person C: "Saved places" is offered only on the map screen, the only
+                // destination that has an action to it (action_explore_to_saved).
+                menu.findItem(R.id.action_saved)?.isVisible =
+                    navController.currentDestination?.id == R.id.exploreMapFragment
             }
 
             override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
+                if (menuItem.itemId == R.id.action_saved) {
+                    navController.navigate(R.id.action_explore_to_saved)
+                    return true
+                }
                 if (menuItem.itemId != R.id.action_logout) return false
                 // Only the token is deleted here; observeSession() does the navigation,
                 // exactly as it does after a 401.

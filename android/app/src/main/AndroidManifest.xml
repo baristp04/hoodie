@@ -3,6 +3,8 @@
 
     <!-- Backend API'si ve OSM harita karolarını indirmek için -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Person C: lets FavoriteRepository notice when the network comes back (offline sync) -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Yakındaki mekanları bulmak için konum izinleri (çalışma zamanında da istenmeli) -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
