@@ -18,20 +18,20 @@ Preparation: log in, open a place from the map, make sure it loads.
 
 | # | Steps | Expected |
 |---|-------|----------|
-| 1 | Online: tap the favorite button on a place | Button text changes to "Favorilerden çıkar"; snackbar "Favorilere eklendi."; the place is in Saved places; `GET /favorites` lists it |
-| 2 | Online: tap it again | Removed from Saved places and from `GET /favorites` |
-| 3 | Add favorites online, turn on airplane mode, open Saved places | List is still shown from Room; snackbar says it could not sync |
-| 4 | Offline: open a favorite from the list | Detail opens from the stored copy with the red "Çevrimdışı kopya" notice; no review form |
-| 5 | Offline: open a place that is not a favorite | Error screen with a retry button (no crash) |
-| 6 | Offline, on a loaded detail screen: tap favorite | Snackbar "Bağlantı yok: değişiklik cihaza kaydedildi…"; place appears in the list with "Eşitlenmeyi bekliyor" |
-| 7 | Continue from 6: turn the network back on, wait a few seconds | The "Eşitlenmeyi bekliyor" label disappears; `GET /favorites` now contains the place |
-| 8 | Offline: remove a synced favorite from its detail screen | It disappears from the list at once; after the network returns it is gone on the server |
-| 9 | Offline: add a favorite, then remove it again, then go online | Nothing remains on the server and in the list |
-| 10 | Add a favorite on the server with curl (`POST /favorites`), open Saved places | The new favorite shows up after the sync (server to Room) |
-| 11 | Remove a favorite on the server with curl, press "Eşitle" | It disappears from the list |
-| 12 | Log out, log in as another user | The list is empty or shows only that user's favorites |
-| 13 | Write a review (rating + text), then a rating-only review | Both appear at the top of the list; the average rating updates |
-| 14 | Send a review without choosing a rating | Snackbar asks for a rating; nothing is sent |
+| 1 | Online: tap the favorite button on a place | Button text changes to "Favorilerden çıkar"; snackbar "Favorilere eklendi."; the place is in Saved places; `GET /favorites` lists it | Passed
+| 2 | Online: tap it again | Removed from Saved places and from `GET /favorites` | Passed
+| 3 | Add favorites online, turn on airplane mode, open Saved places | List is still shown from Room; snackbar says it could not sync | Passed
+| 4 | Offline: open a favorite from the list | Detail opens from the stored copy with the red "Çevrimdışı kopya" notice; no review form | Passed
+| 5 | Offline: open a place that is not a favorite | Error screen with a retry button (no crash) | Passed
+| 6 | Offline, on a loaded detail screen: tap favorite | Snackbar "Bağlantı yok: değişiklik cihaza kaydedildi…"; place appears in the list with "Eşitlenmeyi bekliyor" | Passed
+| 7 | Continue from 6: turn the network back on, wait a few seconds | The "Eşitlenmeyi bekliyor" label disappears; `GET /favorites` now contains the place | Passed
+| 8 | Offline: remove a synced favorite from its detail screen | It disappears from the list at once; after the network returns it is gone on the server | Passed
+| 9 | Offline: add a favorite, then remove it again, then go online | Nothing remains on the server and in the list | Passed
+| 10 | Add a favorite on the server with curl (`POST /favorites`), open Saved places | The new favorite shows up after the sync (server to Room) | Passed
+| 11 | Remove a favorite on the server with curl, press "Eşitle" | It disappears from the list | Passed
+| 12 | Log out, log in as another user | The list is empty or shows only that user's favorites | Passed
+| 13 | Write a review (rating + text), then a rating-only review | Both appear at the top of the list; the average rating updates | Passed
+| 14 | Send a review without choosing a rating | Snackbar asks for a rating; nothing is sent | Passed
 
 ## Known limits
 
