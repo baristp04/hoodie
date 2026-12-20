@@ -4,9 +4,10 @@ import com.hoodie.db.Photos
 import com.hoodie.db.Places
 import com.hoodie.db.Reviews
 import com.hoodie.db.Users
+import com.hoodie.models.AuthorDto
 import com.hoodie.models.CreatePlaceRequest
-import com.hoodie.models.CreatedPlaceDto
 import com.hoodie.models.PhotoDto
+import com.hoodie.models.PlaceDetailDto
 import com.hoodie.models.PlaceDto
 import com.hoodie.plugins.ApiException
 import com.hoodie.plugins.JWT_AUTH
@@ -152,7 +153,7 @@ private fun validatePlaceRequest(request: CreatePlaceRequest): String {
  * of that account cannot leave the insert with an invalid creator. The timestamp and
  * ID both come from the database. A new place has no rating, photos or reviews.
  */
-private suspend fun createPlace(request: CreatePlaceRequest, name: String, userId: Long): CreatedPlaceDto = dbQuery {
+private suspend fun createPlace(request: CreatePlaceRequest, name: String, userId: Long): PlaceDetailDto = dbQuery {
     val creator = Users.select(Users.id, Users.displayName)
         .where { Users.id eq userId }
         .forUpdate()
@@ -177,7 +178,9 @@ private suspend fun createPlace(request: CreatePlaceRequest, name: String, userI
         .where { Places.id eq id }
         .single()
 
-    CreatedPlaceDto(
+    // Creation and detail reads share the same response model from the API contract.
+    // The new place has no photos or reviews yet, so both collections are empty.
+    PlaceDetailDto(
         id = id.value,
         name = row[Places.name],
         description = row[Places.description],
@@ -185,7 +188,7 @@ private suspend fun createPlace(request: CreatePlaceRequest, name: String, userI
         latitude = row[Places.latitude],
         longitude = row[Places.longitude],
         address = row[Places.address],
-        createdBy = CreatedPlaceDto.Creator(creator[Users.id].value, creator[Users.displayName]),
+        createdBy = AuthorDto(creator[Users.id].value, creator[Users.displayName]),
         createdAt = row[createdAtUtc].toInstant().toString(),
         averageRating = null,
         reviewCount = 0,

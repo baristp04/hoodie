@@ -2,7 +2,6 @@ package com.hoodie.app.data.remote
 
 import com.hoodie.app.data.remote.dto.CreatePlaceRequest
 import com.hoodie.app.data.remote.dto.CreateReviewRequest
-import com.hoodie.app.data.remote.dto.CreatedPlaceDto
 import com.hoodie.app.data.remote.dto.PhotoDto
 import com.hoodie.app.data.remote.dto.PlaceDetailDto
 import com.hoodie.app.data.remote.dto.PlaceDto
@@ -20,15 +19,6 @@ import retrofit2.http.Query
  * Retrofit interface for places, photos and reviews.
  * Owners: Person B (list, create, photos) and Person C (detail, reviews).
  * Contract: docs/API.md, sections "Places" and "Reviews".
- *
- * Person B pushes the first version of this file; Person C adds the detail and
- * review functions after pulling it, so the two do not edit it at the same time.
- *
- * TODO (Phase 1, Person C): declare
- *  - @GET("places/{id}") suspend fun getPlace(@Path("id") id: Long): PlaceDetailDto
- *  - @POST("places/{id}/reviews") suspend fun addReview(
- *        @Path("id") placeId: Long, @Body body: CreateReviewRequest,
- *    ): ReviewDto
  */
 interface PlaceApi {
 
@@ -49,11 +39,11 @@ interface PlaceApi {
 
     /**
      * Protected POST /places. The shared interceptor supplies the user's token.
-     * A successful request returns HTTP 201 with the newly stored place and its ID.
+     * A successful request returns HTTP 201 with the same detail model as GET /places/{id}.
      * The server validates the fields and returns 400 or 401 when appropriate.
      */
     @POST("places")
-    suspend fun createPlace(@Body body: CreatePlaceRequest): CreatedPlaceDto
+    suspend fun createPlace(@Body body: CreatePlaceRequest): PlaceDetailDto
 
     /** Protected multipart upload. The repository builds the single photo part. */
     @Multipart

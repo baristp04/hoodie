@@ -4,7 +4,6 @@ import com.hoodie.app.data.remote.ApiClient
 import com.hoodie.app.data.remote.apiCall
 import com.hoodie.app.data.remote.dto.CreatePlaceRequest
 import com.hoodie.app.data.remote.dto.CreateReviewRequest
-import com.hoodie.app.data.remote.dto.CreatedPlaceDto
 import com.hoodie.app.data.remote.dto.PhotoDto
 import com.hoodie.app.data.remote.dto.PlaceDetailDto
 import com.hoodie.app.data.remote.dto.PlaceDto
@@ -18,9 +17,6 @@ import okhttp3.RequestBody
  *
  * The repository layer hides from the ViewModels where the data comes from
  * (network or local database), so screens only ask for results.
- *
- * TODO: Add place detail and review calls as those
- * endpoints are implemented by their respective owners.
  */
 class PlaceRepository {
 
@@ -44,7 +40,7 @@ class PlaceRepository {
      * generated ID for the next photo upload or navigation step. The shared apiCall
      * converts HTTP and connection failures into ApiError for the add-place screen.
      */
-    suspend fun createPlace(request: CreatePlaceRequest): Result<CreatedPlaceDto> = apiCall {
+    suspend fun createPlace(request: CreatePlaceRequest): Result<PlaceDetailDto> = apiCall {
         ApiClient.placeApi.createPlace(request)
     }
 
