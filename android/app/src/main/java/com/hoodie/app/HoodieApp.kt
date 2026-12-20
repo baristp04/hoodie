@@ -1,6 +1,7 @@
 package com.hoodie.app
 
 import android.app.Application
+import com.hoodie.app.data.repo.FavoriteRepository
 import com.hoodie.app.util.TokenStore
 import org.osmdroid.config.Configuration
 
@@ -21,5 +22,11 @@ class HoodieApp : Application() {
         // the restored screen may call the API straight away, and its request must
         // already carry the stored token.
         TokenStore.init(this)
+
+        // Person C: open the local favorites database and start keeping it in step with the
+        // server (sync after login and when the network returns, wipe on logout).
+        // Must run after TokenStore.init, because the sync reads the stored token.
+        FavoriteRepository.init(this)
+        FavoriteRepository.startBackgroundSync(this)
     }
 }

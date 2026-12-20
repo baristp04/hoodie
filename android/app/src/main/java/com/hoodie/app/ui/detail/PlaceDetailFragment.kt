@@ -6,23 +6,34 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
+import coil3.load
+import com.google.android.material.snackbar.Snackbar
+import com.hoodie.app.BuildConfig
+import com.hoodie.app.R
+import com.hoodie.app.data.repo.FavoriteOutcome
 import com.hoodie.app.databinding.FragmentPlaceDetailBinding
+import kotlinx.coroutines.launch
 
 /**
- * Mekan detay ekranı: bilgiler, fotoğraflar (Coil), yorumlar ve puan.
+ * Place detail screen: information, cover photo, rating, reviews, a form to write a review
+ * and the favorite button. Owner: Person C.
  *
- * Şu an yalnızca yer tutucu düzeni gösterir.
+ * The place id arrives as the navigation argument "placeId" (the ViewModel reads it).
+ * The screen has three states (loading, error with retry, content) driven by the ViewModel.
  */
 class PlaceDetailFragment : Fragment() {
 
-    // ViewBinding: düzen yalnızca onCreateView ile onDestroyView arasında yaşar,
-    // bu yüzden bellek sızıntısını önlemek için onDestroyView'da null yapılır.
+    // ViewBinding: the layout only lives between onCreateView and onDestroyView,
+    // so it is set to null in onDestroyView to avoid a memory leak.
     private var _binding: FragmentPlaceDetailBinding? = null
     private val binding get() = _binding!!
 
-    // Fragment'a bağlı ViewModel (fragment-ktx'in viewModels() temsilcisi).
-    @Suppress("unused")
     private val viewModel: PlaceDetailViewModel by viewModels()
+    private val reviewAdapter = ReviewAdapter()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -35,7 +46,110 @@ class PlaceDetailFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        // TODO: requireArguments().getLong("placeId") ile mekanı yükle; binding.recycler'a ReviewAdapter bağla; yorum + 1-5 puan formu, favori butonu.
+
+        binding.recycler.layoutManager = LinearLayoutManager(requireContext())
+        binding.recycler.adapter = reviewAdapter
+
+        binding.buttonRetry.setOnClickListener { viewModel.retry() }
+        binding.buttonFavorite.setOnClickListener { viewModel.toggleFavorite() }
+        binding.buttonSendReview.setOnClickListener {
+            // A RatingBar with step 1 reports 0.0 when nothing is chosen; the ViewModel rejects 0.
+            viewModel.submitReview(
+                rating = binding.ratingInput.rating.toInt(),
+                comment = binding.editComment.text?.toString(),
+            )
+        }
+
+        // Collect the ViewModel's flows only while the screen is at least STARTED.
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { viewModel.state.collect(::render) }
+                launch { viewModel.isFavorite.collect(::renderFavoriteButton) }
+                launch { viewModel.isSending.collect { binding.buttonSendReview.isEnabled = !it } }
+                launch { viewModel.events.collect(::handleEvent) }
+            }
+        }
+    }
+
+    /** Shows exactly one of: progress, error message, content. */
+    private fun render(state: DetailUiState) {
+        binding.progress.visibility = if (state is DetailUiState.Loading) View.VISIBLE else View.GONE
+        binding.errorGroup.visibility = if (state is DetailUiState.Error) View.VISIBLE else View.GONE
+        binding.scrollContent.visibility = if (state is DetailUiState.Content) View.VISIBLE else View.GONE
+
+        when (state) {
+            is DetailUiState.Loading -> Unit
+            is DetailUiState.Error -> binding.textError.setText(
+                when (state.kind) {
+                    FailureKind.NETWORK -> R.string.detail_error_network
+                    FailureKind.NOT_FOUND -> R.string.detail_error_not_found
+                    FailureKind.SERVER -> R.string.detail_error_server
+                    FailureKind.UNKNOWN -> R.string.detail_error_unknown
+                },
+            )
+            is DetailUiState.Content -> renderContent(state.content)
+        }
+    }
+
+    private fun renderContent(content: DetailContent) = with(binding) {
+        textName.text = content.name
+        textCategory.setText(categoryLabelRes(content.category))
+        textRating.text = content.averageRating?.let {
+            getString(R.string.detail_rating_format, it, content.reviewCount)
+        } ?: getString(R.string.detail_rating_none)
+
+        // Optional fields: hide the view instead of showing an empty line.
+        bindOptionalText(textAddress, content.address)
+        bindOptionalText(textDescription, content.description)
+        bindOptionalText(textCreatedBy, content.creatorName?.let { getString(R.string.detail_created_by, it) })
+
+        // Cover photo: the server sends a relative path that is joined with the base URL.
+        val cover = content.coverPhotoPath
+        imageCover.visibility = if (cover == null) View.GONE else View.VISIBLE
+        if (cover != null) imageCover.load(photoUrl(BuildConfig.API_BASE_URL, cover))
+
+        // In the offline copy there are no reviews to show and a review cannot be sent.
+        textOfflineNotice.visibility = if (content.isOfflineCopy) View.VISIBLE else View.GONE
+        reviewForm.visibility = if (content.isOfflineCopy) View.GONE else View.VISIBLE
+        textReviewsEmpty.visibility =
+            if (content.reviews.isEmpty() && !content.isOfflineCopy) View.VISIBLE else View.GONE
+        reviewAdapter.submitList(content.reviews)
+    }
+
+    private fun bindOptionalText(view: android.widget.TextView, text: String?) {
+        view.text = text.orEmpty()
+        view.visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE
+    }
+
+    private fun renderFavoriteButton(isFavorite: Boolean) {
+        binding.buttonFavorite.setText(
+            if (isFavorite) R.string.detail_button_favorite_remove else R.string.detail_button_favorite_add,
+        )
+    }
+
+    /** Turns one-time ViewModel events into snackbar messages. */
+    private fun handleEvent(event: DetailEvent) {
+        val message = when (event) {
+            is DetailEvent.FavoriteChanged -> when {
+                event.outcome == FavoriteOutcome.QUEUED_OFFLINE -> R.string.detail_favorite_queued
+                event.added -> R.string.detail_favorite_added
+                else -> R.string.detail_favorite_removed
+            }
+            DetailEvent.ReviewPosted -> {
+                // The review is stored: clear the form for the next one.
+                binding.ratingInput.rating = 0f
+                binding.editComment.setText("")
+                R.string.detail_review_posted
+            }
+            DetailEvent.RatingMissing -> R.string.detail_review_error_rating
+            DetailEvent.CommentTooLong -> R.string.detail_review_error_length
+            is DetailEvent.ReviewFailed -> when (event.kind) {
+                FailureKind.NETWORK -> R.string.detail_review_error_network
+                FailureKind.SERVER -> R.string.detail_review_error_server
+                else -> R.string.detail_review_error_unknown
+            }
+        }
+        Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG).show()
     }
 
     override fun onDestroyView() {

@@ -4,24 +4,30 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.os.bundleOf
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.fragment.findNavController
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.snackbar.Snackbar
+import com.hoodie.app.R
 import com.hoodie.app.databinding.FragmentSavedPlacesBinding
+import kotlinx.coroutines.launch
 
 /**
- * Kaydedilen (favori) mekanlar ekranı; Room sayesinde çevrimdışı da çalışır.
- *
- * Şu an yalnızca yer tutucu düzeni gösterir.
+ * Saved places screen: the favorites stored in Room, so it also works without a connection.
+ * Owner: Person C. Tapping a row opens the detail screen (action_saved_to_detail).
  */
 class SavedPlacesFragment : Fragment() {
 
-    // ViewBinding: düzen yalnızca onCreateView ile onDestroyView arasında yaşar,
-    // bu yüzden bellek sızıntısını önlemek için onDestroyView'da null yapılır.
+    // ViewBinding: the layout only lives between onCreateView and onDestroyView,
+    // so it is set to null in onDestroyView to avoid a memory leak.
     private var _binding: FragmentSavedPlacesBinding? = null
     private val binding get() = _binding!!
 
-    // Fragment'a bağlı ViewModel (fragment-ktx'in viewModels() temsilcisi).
-    @Suppress("unused")
     private val viewModel: SavedPlacesViewModel by viewModels()
 
     override fun onCreateView(
@@ -35,7 +41,38 @@ class SavedPlacesFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        // TODO: binding.recycler'a SavedPlacesAdapter bağla; öğeye dokununca action_saved_to_detail (bundle: placeId).
+
+        val adapter = SavedPlacesAdapter { placeId ->
+            // The detail screen reads the id from the "placeId" argument.
+            findNavController().navigate(R.id.action_saved_to_detail, bundleOf("placeId" to placeId))
+        }
+        binding.recycler.layoutManager = LinearLayoutManager(requireContext())
+        binding.recycler.adapter = adapter
+        binding.buttonSync.setOnClickListener { viewModel.sync() }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    viewModel.places.collect { places ->
+                        // null = Room has not answered yet: show neither the list nor "empty".
+                        val loaded = places != null
+                        adapter.submitList(places.orEmpty())
+                        binding.textEmpty.visibility =
+                            if (loaded && places.isNullOrEmpty()) View.VISIBLE else View.GONE
+                    }
+                }
+                launch { viewModel.isSyncing.collect { binding.buttonSync.isEnabled = !it } }
+                launch {
+                    viewModel.syncResults.collect { result ->
+                        val message = when (result) {
+                            SyncResult.DONE -> R.string.saved_sync_done
+                            SyncResult.FAILED -> R.string.saved_sync_failed
+                        }
+                        Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
     }
 
     override fun onDestroyView() {
