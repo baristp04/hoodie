@@ -267,14 +267,16 @@ private suspend fun receivePhoto(call: ApplicationCall): UploadedPhoto {
 }
 
 /**
- * Recognize images by their bytes, not the submitted filename. JPEG and PNG have
- * standard headers and end markers; ImageIO reads only their dimensions to reject
- * broken headers without decompressing potentially large images. WebP uses a RIFF
- * container, whose declared length and image chunks can be checked without a decoder.
+ * Recognize images by their bytes, not the submitted filename. ImageIO reads only
+ * JPEG and PNG dimensions to reject broken headers without decompressing potentially
+ * large images. Some phones append metadata after the JPEG end-of-image marker, so
+ * the JPEG signature and readable header are sufficient here. PNG retains its IEND
+ * check. WebP uses a RIFF container whose declared length and image chunks can be
+ * checked without a decoder.
  */
 private fun identifyPhotoFormat(bytes: ByteArray): PhotoFormat? = when {
     bytes.size >= 4 && bytes[0] == 0xff.toByte() && bytes[1] == 0xd8.toByte() && bytes[2] == 0xff.toByte() &&
-        bytes[bytes.size - 2] == 0xff.toByte() && bytes.last() == 0xd9.toByte() && hasReadableImageHeader(bytes) -> PhotoFormat.JPEG
+        hasReadableImageHeader(bytes) -> PhotoFormat.JPEG
 
     bytes.size >= 45 && bytes.copyOfRange(0, 8).contentEquals(byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) &&
         bytes.hasAscii(bytes.size - 8, "IEND") && hasReadableImageHeader(bytes) -> PhotoFormat.PNG
