@@ -24,6 +24,7 @@ backend/
       ├─ routes/             One route file per feature (fun Route.xxxRoutes())
       │  ├─ AuthRoutes.kt      /auth/register, /auth/login, /auth/me
       │  ├─ PlaceRoutes.kt     /places, /places/{id}, /places/{id}/photos
+      │  ├─ PlaceDetailQueries.kt  Database reads shared by the detail, review and favorite routes
       │  ├─ ReviewRoutes.kt    /places/{id}/reviews
       │  └─ FavoriteRoutes.kt  /favorites, /favorites/{placeId}
       ├─ db/
@@ -33,7 +34,8 @@ backend/
          ├─ AuthDto.kt         Register, login, user
          ├─ PlaceDto.kt        Place list, creating a place, photos
          ├─ ReviewDto.kt       Place detail, reviews
-         └─ FavoriteDto.kt     Adding a favorite
+         ├─ FavoriteDto.kt     Adding a favorite
+         └─ ErrorResponse.kt   Error body: {"error": "..."}
 ```
 
 When you add an endpoint: put its models in the matching file under `models/` and its route in
@@ -132,7 +134,7 @@ Run every command inside `backend/` (on Windows use `gradlew.bat` instead of `./
 
 | Command | What it does |
 |---------|--------------|
-| `./gradlew build` | Compiles (and runs the tests) |
+| `./gradlew build` | Compiles and packages the server (there are no automated tests; see [../docs](../docs)) |
 | `./gradlew run` | Starts the server at `http://localhost:8080` |
 | `./gradlew clean` | Deletes build output |
 

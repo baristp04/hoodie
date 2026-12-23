@@ -17,11 +17,12 @@ android/
       ├─ res/
       │  ├─ layout/            activity_main + one fragment_*.xml per screen + list rows (item_*.xml)
       │  ├─ navigation/nav_graph.xml   Screens and the transitions between them
-      │  ├─ menu/menu_main.xml         Toolbar menu ("Çıkış yap")
+      │  ├─ menu/menu_main.xml         Toolbar menu ("Kaydedilenler", "Çıkış yap")
       │  ├─ values/            strings.xml (all UI text, in Turkish), themes.xml, colors.xml
       │  └─ xml/network_security_config.xml   Plain HTTP allowed only for 10.0.2.2
       └─ java/com/hoodie/app/
-         ├─ HoodieApp.kt       Application class (osmdroid settings, TokenStore.init)
+         ├─ HoodieApp.kt       Application class: osmdroid settings, TokenStore.init,
+         │                     FavoriteRepository.init and background sync
          ├─ MainActivity.kt    Single Activity: toolbar + NavHostFragment; start screen, logout,
          │                     back to login when the token is gone (logout or 401)
          ├─ data/
@@ -35,7 +36,8 @@ android/
          │  ├─ explore/        Map and nearby places
          │  ├─ detail/         Place detail (+ ReviewAdapter)
          │  ├─ add/            Add a place
-         │  └─ saved/          Saved places (+ SavedPlacesAdapter)
+         │  ├─ saved/          Saved places (+ SavedPlacesAdapter)
+         │  └─ map/            MapSetup.kt: osmdroid settings shared by explore/ and add/ (no screen)
          └─ util/TokenStore.kt Stores the login token
 ```
 
@@ -47,7 +49,7 @@ create a package under `ui/`, add its layout under `res/layout/` and declare it 
 ```kotlin
 // In a repository:
 suspend fun nearby(lat: Double, lon: Double): Result<List<PlaceDto>> =
-    apiCall { ApiClient.placeApi.nearby(lat, lon) }   // never throws; failure is an ApiError
+    apiCall { ApiClient.placeApi.getNearbyPlaces(lat, lon) }   // never throws; failure is an ApiError
 
 // In the ViewModel:
 repository.nearby(lat, lon)
