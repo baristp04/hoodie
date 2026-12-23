@@ -1,18 +1,18 @@
-// Hoodie Android uygulama modülü.
-// Sürümler gradle/libs.versions.toml dosyasından gelir.
+// The Hoodie Android app module.
+// Versions come from gradle/libs.versions.toml.
 
 plugins {
     alias(libs.plugins.android.application)
-    // @Serializable DTO'lar için kotlinx.serialization derleyici eklentisi
+    // kotlinx.serialization compiler plugin, needed for the @Serializable DTOs
     alias(libs.plugins.kotlin.serialization)
-    // Room'un kod üreticisi (annotation processor) KSP ile çalışır
+    // Room's code generator (annotation processor) runs with KSP
     alias(libs.plugins.ksp)
 }
 
 android {
     namespace = "com.hoodie.app"
-    // devenv.nix ile aynı: platform 36 ve build-tools 36.0.0
-    // (Nix store salt okunur olduğundan Gradle başka sürüm indiremez, bu yüzden sabitlenir.)
+    // Same as devenv.nix: platform 36 and build-tools 36.0.0.
+    // (Pinned because the Nix store is read-only, so Gradle cannot download another version.)
     compileSdk = 36
     buildToolsVersion = "36.0.0"
 
@@ -23,8 +23,8 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
-        // Emülatörden bilgisayardaki backend'e erişim adresi (10.0.2.2 = host makine).
-        // Kodda BuildConfig.API_BASE_URL olarak okunur.
+        // Address of the backend on the computer, as seen from the emulator (10.0.2.2 = host machine).
+        // The code reads it as BuildConfig.API_BASE_URL.
         buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"")
     }
 
@@ -44,9 +44,9 @@ android {
     }
 
     buildFeatures {
-        // XML layout'lar için tip güvenli bağlama sınıfları (FragmentXxxBinding) üretir
+        // Generates type-safe binding classes (FragmentXxxBinding) for the XML layouts
         viewBinding = true
-        // BuildConfig sınıfını (API_BASE_URL için) üretir
+        // Generates the BuildConfig class (for API_BASE_URL)
         buildConfig = true
     }
 }
@@ -69,21 +69,21 @@ dependencies {
     implementation(libs.androidx.navigation.fragment)
     implementation(libs.androidx.navigation.ui)
 
-    // Room (favoriler çevrimdışı)
+    // Room (offline favorites)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
-    // Harita
+    // Map
     implementation(libs.osmdroid.android)
 
-    // Ağ
+    // Network
     implementation(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
 
-    // Görsel yükleme
+    // Image loading
     implementation(libs.coil)
     implementation(libs.coil.network.okhttp)
 }

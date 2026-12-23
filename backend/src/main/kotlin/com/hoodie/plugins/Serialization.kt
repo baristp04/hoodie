@@ -7,18 +7,18 @@ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import kotlinx.serialization.json.Json
 
 /**
- * ContentNegotiation eklentisini kotlinx.serialization JSON ile kurar.
+ * Installs the ContentNegotiation plugin with kotlinx.serialization JSON.
  *
- * Böylece rotalarda `call.receive<Dto>()` ile JSON gövdesi okunabilir,
- * `call.respond(dto)` ile de nesne JSON olarak döndürülebilir.
+ * Routes can then read a JSON body with `call.receive<Dto>()` and
+ * return an object as JSON with `call.respond(dto)`.
  */
 fun Application.configureSerialization() {
     install(ContentNegotiation) {
         json(
             Json {
-                // İstemci fazladan alan gönderirse hata verme, yok say.
+                // Ignore extra fields sent by the client instead of failing.
                 ignoreUnknownKeys = true
-                // Geliştirme sırasında okunaklı çıktı.
+                // Indented output, easier to read during development.
                 prettyPrint = true
             },
         )

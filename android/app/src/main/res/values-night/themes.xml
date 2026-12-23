@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Koyu mod: birincil renk daha açık tonla değiştirilir (okunabilirlik için). -->
+<!-- Dark mode: the primary color is replaced with a lighter shade (for readability). -->
 <resources>
     <style name="Theme.Hoodie" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/hoodie_green_light</item>

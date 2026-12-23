@@ -1,4 +1,4 @@
-<!-- Logback yapılandırması: logları konsola zaman damgasıyla yazar. -->
+<!-- Logback configuration: writes the logs to the console with a timestamp. -->
 <configuration>
     <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
@@ -8,7 +8,7 @@
     <root level="INFO">
         <appender-ref ref="STDOUT"/>
     </root>
-    <!-- Exposed ve Netty çok gürültülü olmasın -->
+    <!-- Keep Exposed and Netty from being too noisy -->
     <logger name="io.netty" level="INFO"/>
     <logger name="Exposed" level="INFO"/>
 </configuration>

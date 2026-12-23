@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Backend API'si ve OSM harita karolarını indirmek için -->
+    <!-- For the backend API and for downloading OSM map tiles -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Person C: lets FavoriteRepository notice when the network comes back (offline sync) -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Yakındaki mekanları bulmak için konum izinleri (çalışma zamanında da istenmeli) -->
+    <!-- Location permissions for finding nearby places (the app also asks for them at runtime) -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <!--
-        name: Uygulama açılırken ilk çalışan sınıf (osmdroid ayarları burada).
-        networkSecurityConfig: Şifresiz HTTP'ye yalnızca 10.0.2.2 için izin verir.
-        Ekran yönü kilitlenmez (screenOrientation tanımlanmadı).
+        name: the first class that runs when the app starts (see HoodieApp.kt).
+        networkSecurityConfig: allows unencrypted HTTP only for 10.0.2.2.
+        The screen orientation is not locked (screenOrientation is not set).
     -->
     <application
         android:name=".HoodieApp"
@@ -23,7 +23,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Hoodie">
 
-        <!-- Tek Activity: tüm ekranlar bunun içindeki Fragment'lardır -->
+        <!-- Single Activity: every screen is a Fragment inside it -->
         <activity
             android:name=".MainActivity"
             android:exported="true">

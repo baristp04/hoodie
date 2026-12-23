@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Material 3 teması (açık/koyu moda otomatik uyum: DayNight).
-    NoActionBar: araç çubuğu activity_main.xml'deki MaterialToolbar'dır.
+    Material 3 theme (DayNight: follows the light/dark mode automatically).
+    NoActionBar: the toolbar is the MaterialToolbar in activity_main.xml.
 -->
 <resources>
     <style name="Theme.Hoodie" parent="Theme.Material3.DayNight.NoActionBar">

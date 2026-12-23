@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Geçici uygulama simgesi: basit bir konum iğnesi. -->
+<!-- Placeholder app icon: a simple location pin. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="48dp"
     android:height="48dp"

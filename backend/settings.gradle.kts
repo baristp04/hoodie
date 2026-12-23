@@ -1,9 +1,9 @@
-// Hoodie backend — Gradle ayarları.
-// Bu proje android/ projesinden tamamen bağımsızdır (ortak modül yok).
+// Hoodie backend: Gradle settings.
+// This project is completely independent of android/ (there is no shared module).
 rootProject.name = "hoodie-backend"
 
 dependencyResolutionManagement {
-    // Bağımlılıklar yalnızca Maven Central'dan indirilir.
+    // Dependencies are downloaded only from Maven Central.
     repositories {
         mavenCentral()
     }

@@ -1,8 +1,8 @@
-// Hoodie Android — Gradle ayarları.
-// Bu proje backend/ projesinden tamamen bağımsızdır (ortak modül yok).
+// Hoodie Android: Gradle settings.
+// This project is completely independent of backend/ (there is no shared module).
 
 pluginManagement {
-    // Gradle eklentilerinin (AGP, Kotlin, KSP) indirileceği depolar.
+    // Repositories the Gradle plugins (AGP, Kotlin, KSP) are downloaded from.
     repositories {
         google()
         mavenCentral()
@@ -11,7 +11,7 @@ pluginManagement {
 }
 
 dependencyResolutionManagement {
-    // Modüller kendi depolarını tanımlayamaz; hepsi buradan gelir.
+    // Modules cannot declare their own repositories; all of them come from here.
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()

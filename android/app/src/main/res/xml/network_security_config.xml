@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Ağ güvenlik yapılandırması.
-    Varsayılan olarak şifresiz (http://) trafik YASAK; yalnızca emülatörün
-    host makineye eriştiği 10.0.2.2 adresi için izin verilir (yerel backend).
+    Network security configuration.
+    Unencrypted (http://) traffic is FORBIDDEN by default; it is allowed only for 10.0.2.2,
+    the address the emulator uses to reach the host machine (local backend).
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />

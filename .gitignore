@@ -1,10 +1,10 @@
-# Gizli değerler
+# Secret values
 .env
 
-# Yerel SDK yolu (her makinede farklı)
+# Local SDK path (different on every machine)
 local.properties
 
-# Gradle / Kotlin derleme çıktıları
+# Gradle / Kotlin build output
 build/
 .gradle/
 .kotlin/
@@ -13,11 +13,11 @@ build/
 .idea/
 *.iml
 
-# devenv / yerel emülatör verisi
+# devenv / local emulator data
 .devenv*
 .direnv/
 .android/
 
-# Kullanıcıların yüklediği fotoğraflar (klasör .gitkeep ile korunur)
+# Photos uploaded by users (.gitkeep keeps the folder itself in git)
 backend/uploads/*
 !backend/uploads/.gitkeep

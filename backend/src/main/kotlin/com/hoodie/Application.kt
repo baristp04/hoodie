@@ -10,13 +10,13 @@ import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
 
 /**
- * Sunucunun giriş noktası.
+ * Entry point of the server.
  *
- * Netty motoruyla gömülü (embedded) bir Ktor sunucusu başlatır.
- * - host "0.0.0.0": tüm ağ arayüzlerini dinler; Android emülatörü
- *   bilgisayara 10.0.2.2 adresiyle ulaştığı için gereklidir.
- * - port 8080: Android tarafındaki API_BASE_URL ile aynı olmalıdır.
- * - wait = true: ana iş parçacığı sunucu kapanana kadar bekler.
+ * Starts an embedded Ktor server on the Netty engine.
+ * - host "0.0.0.0": listens on every network interface, so the Android emulator (which
+ *   uses 10.0.2.2 for the computer) and devices on the same network can reach it.
+ * - port 8080: must match API_BASE_URL in the Android app.
+ * - wait = true: the main thread waits until the server stops.
  */
 fun main() {
     embeddedServer(Netty, port = 8080, host = "0.0.0.0", module = Application::module)
@@ -24,14 +24,15 @@ fun main() {
 }
 
 /**
- * Uygulama modülü: tüm Ktor eklentilerini (plugin) sırayla kurar.
+ * Application module: installs every Ktor plugin in order.
  *
- * Sıra önemlidir:
- * 1. Serileştirme  – JSON gövdeleri okuyup yazabilmek için.
- * 2. Güvenlik      – JWT doğrulayıcısı, rotalardan önce tanımlanmalı.
- * 3. StatusPages   – hataları uygun HTTP koduna çevirir.
- * 4. Veritabanı    – bağlantı havuzu; ortam değişkeni eksikse burada durur.
- * 5. Rotalar       – en son, çünkü yukarıdakilere bağımlıdır.
+ * The order matters:
+ * 1. Serialization: reads and writes JSON bodies.
+ * 2. Security: the JWT verifier; must be defined before the routes that use it.
+ * 3. StatusPages: turns errors into a suitable HTTP status code and a JSON body.
+ * 4. Database: connection pool, tables and sample data; the server stops here if
+ *    DATABASE_URL is missing.
+ * 5. Routing: last, because the routes depend on everything above.
  */
 fun Application.module() {
     configureSerialization()

@@ -1,6 +1,6 @@
-# Hoodie backend — sürüm kataloğu (version catalog).
-# Tüm bağımlılık sürümleri tek yerden yönetilir; build.gradle.kts dosyası
-# burada tanımlı takma adları (libs.xxx) kullanır.
+# Hoodie backend: version catalog.
+# All dependency versions are managed in this one file; build.gradle.kts
+# uses the aliases defined here (libs.xxx).
 
 [versions]
 kotlin = "2.5.0"
@@ -12,30 +12,30 @@ jbcrypt = "0.4"
 logback = "1.6.8"
 
 [libraries]
-# Ktor sunucu çekirdeği + Netty motoru
+# Ktor server core + Netty engine
 ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }
 ktor-server-netty = { module = "io.ktor:ktor-server-netty", version.ref = "ktor" }
-# JSON (kotlinx.serialization) ile içerik müzakeresi
+# Content negotiation with JSON (kotlinx.serialization)
 ktor-server-content-negotiation = { module = "io.ktor:ktor-server-content-negotiation", version.ref = "ktor" }
 ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
-# JWT kimlik doğrulama
+# JWT authentication
 ktor-server-auth = { module = "io.ktor:ktor-server-auth", version.ref = "ktor" }
 ktor-server-auth-jwt = { module = "io.ktor:ktor-server-auth-jwt", version.ref = "ktor" }
-# Hata -> HTTP durum kodu eşlemesi
+# Error -> HTTP status code mapping
 ktor-server-status-pages = { module = "io.ktor:ktor-server-status-pages", version.ref = "ktor" }
-# Not: Ktor 3'te "static content" (staticFiles) ktor-server-core içindedir, ayrı artifact yoktur.
+# Note: in Ktor 3, static content (staticFiles) is part of ktor-server-core; there is no separate artifact.
 
-# Veritabanı: Exposed ORM + PostgreSQL sürücüsü + bağlantı havuzu
+# Database: Exposed ORM + PostgreSQL driver + connection pool
 exposed-core = { module = "org.jetbrains.exposed:exposed-core", version.ref = "exposed" }
 exposed-jdbc = { module = "org.jetbrains.exposed:exposed-jdbc", version.ref = "exposed" }
 exposed-java-time = { module = "org.jetbrains.exposed:exposed-java-time", version.ref = "exposed" }
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
 hikari = { module = "com.zaxxer:HikariCP", version.ref = "hikari" }
 
-# Parola özetleme (hash)
+# Password hashing
 jbcrypt = { module = "org.mindrot:jbcrypt", version.ref = "jbcrypt" }
 
-# Loglama
+# Logging
 logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 
 [plugins]
