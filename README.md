@@ -14,7 +14,7 @@ a 1–5 rating, save places as favorites and view their favorites offline.
 ```
 android/    Android app                   → android/README.md
 backend/    Ktor server                   → backend/README.md
-docs/       API.md — client/server contract
+docs/       API.md — client/server contract, DEMO.md — demo scenario, test records
 ```
 
 The two Gradle projects are independent: each has its own Gradle wrapper and there is no shared
@@ -39,6 +39,18 @@ Requirements: **JDK 17**, plus the **Android SDK** for the app (it comes with An
    ```
 
 On Windows use `gradlew.bat` instead of `./gradlew`.
+
+## Demo and tests
+
+[docs/DEMO.md](docs/DEMO.md) is a step-by-step walkthrough of the whole app. The manual test
+records are in the same folder:
+
+| File | Covers |
+|------|--------|
+| [ROLE_A_AUTH_TEST.md](docs/ROLE_A_AUTH_TEST.md) | Register, login, logout, session, error responses |
+| [ROLE_B_PHYSICAL_TEST.md](docs/ROLE_B_PHYSICAL_TEST.md) | Map, location and adding a place on a physical device |
+| [ROLE_C_OFFLINE_TEST.md](docs/ROLE_C_OFFLINE_TEST.md) | Offline favorites, sync and reviews |
+| [ROLE_B_C_INTEGRATION_TEST.md](docs/ROLE_B_C_INTEGRATION_TEST.md) | Adding a place together with details, reviews and favorites |
 
 ## Secrets
 
