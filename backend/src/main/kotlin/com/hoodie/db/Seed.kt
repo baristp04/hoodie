@@ -1,6 +1,10 @@
 package com.hoodie.db
 
+import org.jetbrains.exposed.v1.core.CustomFunction
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.stringLiteral
+import org.jetbrains.exposed.v1.javatime.CurrentTimestamp
+import org.jetbrains.exposed.v1.javatime.JavaInstantColumnType
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertIgnore
@@ -26,6 +30,18 @@ import org.mindrot.jbcrypt.BCrypt
 // Test accounts (also listed in backend/README.md); these are sample data, not secrets:
 //   test@hoodie.dev / test123   (display name "Test User")
 //   ayse@hoodie.dev / test123   (display name "Ayşe")
+
+/**
+ * Current time as a UTC wall-clock value: timezone('UTC', CURRENT_TIMESTAMP) in SQL.
+ *
+ * The created_at columns have no time zone, and the API reads them as UTC. Their default,
+ * CURRENT_TIMESTAMP, is converted to the time zone of the database session. Through Neon's
+ * connection pooler that zone is GMT, so the default is fine there. On a direct connection
+ * (e.g. a local PostgreSQL) the JDBC driver sets it to the computer's zone: in Turkey the
+ * sample reviews were stored 3 hours ahead and stayed above newer reviews. Writing UTC
+ * explicitly, as the place and review routes do, is right in both cases.
+ */
+private val seedUtcNow = CustomFunction("timezone", JavaInstantColumnType(), stringLiteral("UTC"), CurrentTimestamp)
 
 /** Password of both seed users. Only its BCrypt hash is stored in the database. */
 private const val SEED_PASSWORD = "test123"
@@ -113,6 +129,7 @@ fun seedDatabase(): Int = transaction {
             it[longitude] = place.longitude
             it[address] = place.address
             it[createdBy] = userIds.getValue(place.createdByEmail)
+            it[createdAt] = seedUtcNow
         }.insertedCount
     }
 
@@ -123,6 +140,7 @@ fun seedDatabase(): Int = transaction {
             it[userId] = userIds.getValue(review.authorEmail)
             it[rating] = review.rating
             it[comment] = review.comment
+            it[createdAt] = seedUtcNow
         }.insertedCount
     }
 
