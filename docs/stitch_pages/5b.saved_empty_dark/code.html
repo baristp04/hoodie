@@ -1,0 +1,114 @@
+<!DOCTYPE html><html lang="tr" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kaydedilenler — Boş Durum — Hoodie</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#2E6B5E',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#E6F0ED',
+        'on-primary-container': '#1B1F1E',
+        'surface': '#FFFFFF',
+        'on-surface': '#1B1F1E',
+        'surface-secondary': '#F4F6F5',
+        'on-surface-secondary': '#66706D',
+        'outline': '#E1E6E4',
+        'divider': '#E1E6E4',
+        'star-amber': '#B8860B',
+        'user-location': '#1A73E8',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'dark-primary': '#8FD3C1',
+        'dark-on-primary': '#121615',
+        'dark-primary-container': '#233631',
+        'dark-on-primary-container': '#E8ECEA',
+        'dark-surface': '#121615',
+        'dark-on-surface': '#E8ECEA',
+        'dark-surface-secondary': '#1C2220',
+        'dark-on-surface-secondary': '#9BA5A2',
+        'dark-outline': '#2B3330',
+        'dark-divider': '#2B3330',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+      },
+      fontFamily: {
+        'title': ['"Figtree"', 'sans-serif'],
+        'body': ['"Figtree"', 'sans-serif'],
+        'label': ['"Figtree"', 'sans-serif'],
+      },
+      fontSize: {
+        'screen-title': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'section-title': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-lg-medium': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased">
+  <div class="w-full min-h-[884px] bg-dark-surface flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Top Bar -->
+    <header class="sticky top-0 z-20 bg-dark-surface border-b border-dark-divider px-sm py-xs flex items-center justify-between gap-sm">
+      <div class="flex items-center gap-sm">
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Geri" class="inline-flex items-center justify-center w-2xl h-2xl rounded-full text-dark-on-surface hover:bg-dark-surface-secondary transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <h1 data-design-text-token="screen-title" class="font-title text-screen-title text-dark-on-surface">Kaydedilenler</h1>
+      </div>
+
+      <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Eşitle" class="inline-flex items-center justify-center w-2xl h-2xl rounded-full text-dark-on-surface hover:bg-dark-surface-secondary transition-colors duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-[24px]" aria-hidden="true">sync</span>
+      </button>
+    </header>
+
+    <!-- Empty state -->
+    <main class="flex-1 px-lg flex flex-col items-center justify-center text-center gap-md">
+      <span class="material-symbols-outlined text-[48px] text-dark-on-surface-secondary" aria-hidden="true">favorite</span>
+      <p data-design-text-token="body-lg" class="font-body text-body-lg text-dark-on-surface-secondary max-w-[280px] text-pretty">
+        Henüz favori mekanın yok. Bir mekanın detayında favori düğmesine dokun.
+      </p>
+    </main>
+  </div>
+
+
+</body></html>

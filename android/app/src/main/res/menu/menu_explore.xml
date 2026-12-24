@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Menu behind the three dots on the map screen; ExploreMapFragment shows it as a popup. -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item
+        android:id="@+id/action_logout"
+        android:title="@string/auth_menu_logout" />
+</menu>

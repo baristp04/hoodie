@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A phone in landscape is only about 320-410dp high: leave room for the name below -->
+    <dimen name="detail_cover_height">128dp</dimen>
+</resources>

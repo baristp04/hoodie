@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Side by side: the low map has no room for two buttons below the ones at the top -->
+    <style name="Widget.Hoodie.MapButtonGroup" parent="">
+        <item name="android:orientation">horizontal</item>
+    </style>
+</resources>

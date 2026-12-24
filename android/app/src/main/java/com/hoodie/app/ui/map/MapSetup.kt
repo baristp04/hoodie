@@ -21,5 +21,7 @@ internal fun prepareMapCache(context: Context) {
 internal fun MapView.configureHoodieMap() {
     setTileSource(XYTileSource("Mapnik", 0, 19, 256, ".png", arrayOf("https://tile.openstreetmap.org/")))
     setMultiTouchControls(true)
-    zoomController.setVisibility(CustomZoomButtonsController.Visibility.SHOW_AND_FADEOUT)
+    // No +/- buttons: they would overlap the app's own floating buttons. Pinching and
+    // double tapping still zoom.
+    zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
 }

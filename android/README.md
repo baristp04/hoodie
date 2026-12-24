@@ -17,14 +17,17 @@ android/
       ├─ res/
       │  ├─ layout/            activity_main + one fragment_*.xml per screen + list rows (item_*.xml)
       │  ├─ navigation/nav_graph.xml   Screens and the transitions between them
-      │  ├─ menu/menu_main.xml         Toolbar menu ("Kaydedilenler", "Çıkış yap")
-      │  ├─ values/            strings.xml (all UI text, in Turkish), themes.xml, colors.xml
+      │  ├─ menu/                      menu_explore.xml (⋮ on the map: "Çıkış yap"),
+      │  │                             menu_saved.xml (sync button in the toolbar)
+      │  ├─ values/            strings.xml (all UI text, in Turkish), themes.xml, styles.xml, colors.xml
+      │  ├─ font/, drawable/   Figtree font files, icons (ic_*), map pins (explore_pin*)
       │  └─ xml/network_security_config.xml   Plain HTTP allowed only for 10.0.2.2
       └─ java/com/hoodie/app/
          ├─ HoodieApp.kt       Application class: osmdroid settings, TokenStore.init,
          │                     FavoriteRepository.init and background sync
          ├─ MainActivity.kt    Single Activity: toolbar + NavHostFragment; start screen, logout,
          │                     back to login when the token is gone (logout or 401)
+         │                     (the toolbar is only shown on Add place and Saved places)
          ├─ data/
          │  ├─ remote/         Retrofit: AuthApi, PlaceApi, FavoriteApi (endpoints), ApiClient,
          │  │                  ApiError.kt (apiCall { } and ErrorResponse),
@@ -38,11 +41,30 @@ android/
          │  ├─ add/            Add a place
          │  ├─ saved/          Saved places (+ SavedPlacesAdapter)
          │  └─ map/            MapSetup.kt: osmdroid settings shared by explore/ and add/ (no screen)
-         └─ util/TokenStore.kt Stores the login token
+         └─ util/              TokenStore (login token), FieldError (error text of a form field)
 ```
 
 Screen flow: Login → Explore → (Place detail | Add place | Saved places). To add a screen,
 create a package under `ui/`, add its layout under `res/layout/` and declare it in `nav_graph.xml`.
+
+## Look and feel
+
+The screens follow the concept designs in [../docs/stitch_pages](../docs/stitch_pages). Those also
+contain dark versions, which the app does not implement (see the first point).
+
+- The app always uses its light theme, also when the device is in dark mode: OpenStreetMap has no
+  dark tiles. There is no `values-night` folder on purpose.
+- Take colors from the theme (`?attr/colorPrimary`, `?attr/colorOnSurfaceVariant` ...) and text
+  sizes from `?attr/textAppearance...`; both are defined in `themes.xml` and `styles.xml`.
+- Form fields have a label above them: a `Widget.Hoodie.FieldLabel` TextView followed by a
+  `Widget.Hoodie.TextInputLayout`. Buttons get the right shape without naming a style.
+- Screens have to work from 320dp wide phones up to tablets, in both orientations and with a large
+  font. Call `limitContentWidth()` (`util/ScreenWidth.kt`) on a form or text column, so it stays
+  at most 600dp wide. Sizes that differ per screen are in the `values-*` folders.
+- Ratings, dates and cover photos are shown with the helpers in `ui/detail/DetailFormat.kt`
+  (`ratingText`, `formatServerDate`, `loadCover`).
+- The font is Figtree (SIL Open Font License, `assets/licenses/`); the icons are Material Symbols
+  (Apache License 2.0).
 
 ## Calling the API
 

@@ -2,8 +2,13 @@ package com.hoodie.app.ui.saved
 
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuInflater
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.os.bundleOf
+import androidx.core.view.MenuProvider
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -11,9 +16,11 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.divider.MaterialDividerItemDecoration
 import com.google.android.material.snackbar.Snackbar
 import com.hoodie.app.R
 import com.hoodie.app.databinding.FragmentSavedPlacesBinding
+import com.hoodie.app.util.limitContentWidth
 import kotlinx.coroutines.launch
 
 /**
@@ -40,6 +47,7 @@ class SavedPlacesFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding.recycler.limitContentWidth()
 
         val adapter = SavedPlacesAdapter { placeId ->
             val nav = findNavController()
@@ -54,7 +62,16 @@ class SavedPlacesFragment : Fragment() {
         }
         binding.recycler.layoutManager = LinearLayoutManager(requireContext())
         binding.recycler.adapter = adapter
-        binding.buttonSync.setOnClickListener { viewModel.sync() }
+        // Thin line between two rows, lined up with the 16dp screen margins.
+        binding.recycler.addItemDecoration(
+            MaterialDividerItemDecoration(requireContext(), MaterialDividerItemDecoration.VERTICAL).apply {
+                isLastItemDecorated = false
+                val margin = resources.getDimensionPixelSize(R.dimen.screen_margin)
+                dividerInsetStart = margin
+                dividerInsetEnd = margin
+            },
+        )
+        setUpSyncMenu()
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -63,11 +80,12 @@ class SavedPlacesFragment : Fragment() {
                         // null = Room has not answered yet: show neither the list nor "empty".
                         val loaded = places != null
                         adapter.submitList(places.orEmpty())
-                        binding.textEmpty.visibility =
+                        binding.groupEmpty.visibility =
                             if (loaded && places.isNullOrEmpty()) View.VISIBLE else View.GONE
                     }
                 }
-                launch { viewModel.isSyncing.collect { binding.buttonSync.isEnabled = !it } }
+                // Rebuilding the menu applies the new state to the sync button.
+                launch { viewModel.isSyncing.collect { requireActivity().invalidateMenu() } }
                 launch {
                     viewModel.syncResults.collect { result ->
                         val message = when (result) {
@@ -79,6 +97,28 @@ class SavedPlacesFragment : Fragment() {
                 }
             }
         }
+    }
+
+    /** Adds the sync button to the Activity's toolbar while this screen is visible. */
+    private fun setUpSyncMenu() {
+        requireActivity().addMenuProvider(object : MenuProvider {
+            override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+                menuInflater.inflate(R.menu.menu_saved, menu)
+            }
+
+            override fun onPrepareMenu(menu: Menu) {
+                // No second sync while one is running; the icon is faded meanwhile.
+                val item = menu.findItem(R.id.action_sync) ?: return
+                item.isEnabled = !viewModel.isSyncing.value
+                item.icon?.mutate()?.alpha = if (item.isEnabled) 255 else 97
+            }
+
+            override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
+                if (menuItem.itemId != R.id.action_sync) return false
+                viewModel.sync()
+                return true
+            }
+        }, viewLifecycleOwner, Lifecycle.State.STARTED)
     }
 
     override fun onDestroyView() {

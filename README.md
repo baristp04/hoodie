@@ -14,7 +14,8 @@ a 1–5 rating, save places as favorites and view their favorites offline.
 ```
 android/    Android app                   → android/README.md
 backend/    Ktor server                   → backend/README.md
-docs/       API.md — client/server contract, DEMO.md — demo scenario, test records
+docs/       API.md — client/server contract, DEMO.md — demo scenario, test records,
+            stitch_pages/ — concept designs of the app's screens
 ```
 
 The two Gradle projects are independent: each has its own Gradle wrapper and there is no shared

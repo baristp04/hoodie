@@ -1,11 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Material 3 theme (DayNight: follows the light/dark mode automatically).
+    Material 3 theme. It is always light, also when the device is in dark mode (see colors.xml).
     NoActionBar: the toolbar is the MaterialToolbar in activity_main.xml.
 -->
 <resources>
-    <style name="Theme.Hoodie" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.Hoodie" parent="Theme.Material3.Light.NoActionBar">
+        <!-- Colors -->
         <item name="colorPrimary">@color/hoodie_green</item>
-        <item name="colorSecondary">@color/hoodie_amber</item>
+        <item name="colorOnPrimary">@color/hoodie_surface</item>
+        <item name="colorPrimaryContainer">@color/hoodie_green_container</item>
+        <item name="colorOnPrimaryContainer">@color/hoodie_ink</item>
+        <item name="colorSecondary">@color/hoodie_green</item>
+        <item name="colorOnSecondary">@color/hoodie_surface</item>
+        <item name="colorSecondaryContainer">@color/hoodie_green_container</item>
+        <item name="colorOnSecondaryContainer">@color/hoodie_ink</item>
+        <item name="android:colorBackground">@color/hoodie_surface</item>
+        <item name="colorOnBackground">@color/hoodie_ink</item>
+        <item name="colorSurface">@color/hoodie_surface</item>
+        <item name="colorOnSurface">@color/hoodie_ink</item>
+        <item name="colorSurfaceVariant">@color/hoodie_surface_secondary</item>
+        <item name="colorOnSurfaceVariant">@color/hoodie_ink_secondary</item>
+        <!-- Popup menus take their background from here; without it they get a purple tint -->
+        <item name="colorSurfaceContainer">@color/hoodie_surface</item>
+        <item name="colorOutline">@color/hoodie_outline</item>
+        <item name="colorOutlineVariant">@color/hoodie_outline</item>
+        <item name="colorError">@color/hoodie_error</item>
+        <item name="colorOnError">@color/hoodie_surface</item>
+
+        <!--
+            Typography: every text appearance used by the layouts and Material components.
+            The font is set in these styles and not once here with fontFamily, because a font
+            in the theme would override them and all text would get the same weight.
+        -->
+        <item name="textAppearanceHeadlineSmall">@style/TextAppearance.Hoodie.ScreenTitle</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.Hoodie.ScreenTitle</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.Hoodie.SectionTitle</item>
+        <item name="textAppearanceTitleSmall">@style/TextAppearance.Hoodie.Label</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.Hoodie.Label</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.Hoodie.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.Hoodie.BodyMedium</item>
+        <item name="textAppearanceBodySmall">@style/TextAppearance.Hoodie.BodySmall</item>
+
+        <!-- Default button look, so layouts only name a style when they need another one -->
+        <item name="materialButtonStyle">@style/Widget.Hoodie.Button</item>
+
+        <!-- Back arrow of the toolbar -->
+        <item name="drawerArrowStyle">@style/Widget.Hoodie.BackArrow</item>
     </style>
 </resources>

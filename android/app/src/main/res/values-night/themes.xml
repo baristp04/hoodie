@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Dark mode: the primary color is replaced with a lighter shade (for readability). -->
-<resources>
-    <style name="Theme.Hoodie" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/hoodie_green_light</item>
-        <item name="colorSecondary">@color/hoodie_amber</item>
-    </style>
-</resources>

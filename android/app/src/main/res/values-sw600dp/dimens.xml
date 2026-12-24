@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tablets, in both orientations (sw600dp is chosen before land) -->
+    <dimen name="detail_cover_height">320dp</dimen>
+</resources>

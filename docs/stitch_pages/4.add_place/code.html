@@ -1,0 +1,209 @@
+<!DOCTYPE html><html lang="tr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mekan Ekle — Hoodie</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#2E6B5E',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#E6F0ED',
+        'on-primary-container': '#1B1F1E',
+        'surface': '#FFFFFF',
+        'on-surface': '#1B1F1E',
+        'surface-secondary': '#F4F6F5',
+        'on-surface-secondary': '#66706D',
+        'outline': '#E1E6E4',
+        'divider': '#E1E6E4',
+        'star-amber': '#B8860B',
+        'user-location': '#1A73E8',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'dark-primary': '#8FD3C1',
+        'dark-on-primary': '#121615',
+        'dark-primary-container': '#233631',
+        'dark-on-primary-container': '#E8ECEA',
+        'dark-surface': '#121615',
+        'dark-on-surface': '#E8ECEA',
+        'dark-surface-secondary': '#1C2220',
+        'dark-on-surface-secondary': '#9BA5A2',
+        'dark-outline': '#2B3330',
+        'dark-divider': '#2B3330',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+      },
+      fontFamily: {
+        'title': ['"Figtree"', 'sans-serif'],
+        'body': ['"Figtree"', 'sans-serif'],
+        'label': ['"Figtree"', 'sans-serif'],
+      },
+      fontSize: {
+        'screen-title': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'section-title': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-lg-medium': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="w-full min-h-[884px] bg-surface flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Top Bar -->
+    <header class="sticky top-0 z-20 bg-surface border-b border-divider px-sm py-xs flex items-center gap-sm">
+      <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Geri" class="inline-flex items-center justify-center w-2xl h-2xl rounded-full text-on-surface hover:bg-surface-secondary transition-colors duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
+      </button>
+      <h1 data-design-text-token="screen-title" class="font-title text-screen-title text-on-surface">Mekan Ekle</h1>
+    </header>
+
+    <!-- Scrollable Form -->
+    <main class="flex-1 px-md py-lg pb-[96px] flex flex-col gap-lg">
+      <!-- 1. Mekan adı * -->
+      <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-xs w-full">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Mekan adı *</span>
+        <input type="text" placeholder="Örn. Moda Sahaf Kafe" class="w-full min-h-2xl px-md rounded-md bg-surface-secondary border border-outline font-body text-body-lg text-on-surface placeholder:text-on-surface-secondary focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary">
+      </label>
+
+      <!-- 2. Kategori * -->
+      <section class="flex flex-col gap-sm">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Kategori *</span>
+        <div id="category-chips" class="flex flex-wrap items-center gap-sm" role="radiogroup" aria-label="Kategori">
+          <button data-component-id="chip-filter-selected" data-component-type="chip" data-component-variant="filter" type="button" aria-pressed="true" class="cat-chip inline-flex items-center justify-center min-h-2xl px-md rounded-full bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Kafe</span>
+          </button>
+          <button data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" type="button" aria-pressed="false" class="cat-chip inline-flex items-center justify-center min-h-2xl px-md rounded-full bg-surface-secondary text-on-surface border border-outline font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-primary-container">
+            <span data-design-text-token="label-lg">Restoran</span>
+          </button>
+          <button data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" type="button" aria-pressed="false" class="cat-chip inline-flex items-center justify-center min-h-2xl px-md rounded-full bg-surface-secondary text-on-surface border border-outline font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-primary-container">
+            <span data-design-text-token="label-lg">Park</span>
+          </button>
+          <button data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" type="button" aria-pressed="false" class="cat-chip inline-flex items-center justify-center min-h-2xl px-md rounded-full bg-surface-secondary text-on-surface border border-outline font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-primary-container">
+            <span data-design-text-token="label-lg">Müze</span>
+          </button>
+          <button data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" type="button" aria-pressed="false" class="cat-chip inline-flex items-center justify-center min-h-2xl px-md rounded-full bg-surface-secondary text-on-surface border border-outline font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-primary-container">
+            <span data-design-text-token="label-lg">Okul</span>
+          </button>
+          <button data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" type="button" aria-pressed="false" class="cat-chip inline-flex items-center justify-center min-h-2xl px-md rounded-full bg-surface-secondary text-on-surface border border-outline font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-primary-container">
+            <span data-design-text-token="label-lg">Diğer</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 3. Konum -->
+      <section class="flex flex-col gap-sm">
+        <div class="flex items-center justify-between gap-sm">
+          <h2 data-design-text-token="section-title" class="font-title text-section-title text-on-surface">Konum</h2>
+          <button data-component-id="button-tertiary" data-component-type="button" data-component-variant="tertiary" type="button" class="inline-flex items-center justify-center min-h-2xl px-sm rounded-md text-primary font-label text-label-lg hover:bg-surface-secondary transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Konumumu kullan</span>
+          </button>
+        </div>
+
+        <!-- Small map with center green pin -->
+        <div class="relative w-full h-[160px] rounded-md overflow-hidden border border-outline bg-surface-secondary">
+          <svg viewBox="0 0 360 160" preserveAspectRatio="xMidYMid slice" class="w-full h-full" aria-label="Konum seçici harita">
+            <rect width="360" height="160" fill="#F4F3EF"></rect>
+            <rect x="24" y="18" width="76" height="44" rx="3" fill="#EAE8E1"></rect>
+            <rect x="130" y="18" width="84" height="44" rx="3" fill="#DCEBD9"></rect>
+            <rect x="244" y="18" width="88" height="44" rx="3" fill="#EAE8E1"></rect>
+            <rect x="24" y="96" width="84" height="46" rx="3" fill="#EAE8E1"></rect>
+            <rect x="244" y="96" width="88" height="46" rx="3" fill="#EAE8E1"></rect>
+            <path d="M 0 80 L 360 80" stroke="#FFF9E6" stroke-width="12"></path>
+            <path d="M 116 0 L 116 160" stroke="#FFFFFF" stroke-width="10"></path>
+            <path d="M 228 0 L 228 160" stroke="#FFFFFF" stroke-width="10"></path>
+          </svg>
+          <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <span class="material-symbols-outlined text-[32px] text-primary -mt-4 drop-shadow" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">location_on</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Adres (isteğe bağlı) -->
+      <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-xs w-full">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Adres (isteğe bağlı)</span>
+        <input type="text" placeholder="Mahalle, sokak ve kapı numarası" class="w-full min-h-2xl px-md rounded-md bg-surface-secondary border border-outline font-body text-body-lg text-on-surface placeholder:text-on-surface-secondary focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary">
+      </label>
+
+      <!-- 5. Açıklama (isteğe bağlı) -->
+      <label data-component-id="input-field-textarea" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-xs w-full">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Açıklama (isteğe bağlı)</span>
+        <textarea rows="3" placeholder="Mekan hakkında kısa bir not ekle..." class="w-full p-md rounded-md bg-surface-secondary border border-outline font-body text-body-lg text-on-surface placeholder:text-on-surface-secondary focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary resize-none"></textarea>
+      </label>
+
+      <!-- 6. Fotoğraf (isteğe bağlı) -->
+      <section class="flex flex-col gap-sm">
+        <h2 data-design-text-token="section-title" class="font-title text-section-title text-on-surface">Fotoğraf (isteğe bağlı)</h2>
+        <button type="button" class="w-full min-h-[112px] rounded-md bg-surface-secondary border border-dashed border-outline flex flex-col items-center justify-center gap-xs p-md text-on-surface-secondary hover:border-primary hover:text-on-surface transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-[28px]" aria-hidden="true">add_a_photo</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Fotoğraf seç</span>
+        </button>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-secondary">JPEG, PNG veya WebP. En fazla 5 MB.</span>
+      </section>
+    </main>
+
+    <!-- Fixed Bottom Primary Action -->
+    <footer class="fixed bottom-0 left-0 right-0 z-20 bg-surface border-t border-divider p-md">
+      <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center min-h-2xl px-lg rounded-md bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+        <span data-design-text-token="label-lg">Mekanı kaydet</span>
+      </button>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const chips = document.querySelectorAll('.cat-chip');
+      chips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          chips.forEach(function (c) {
+            c.setAttribute('aria-pressed', 'false');
+            c.classList.remove('bg-primary', 'text-on-primary');
+            c.classList.add('bg-surface-secondary', 'text-on-surface', 'border', 'border-outline');
+          });
+          chip.setAttribute('aria-pressed', 'true');
+          chip.classList.add('bg-primary', 'text-on-primary');
+          chip.classList.remove('bg-surface-secondary', 'text-on-surface', 'border', 'border-outline');
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

@@ -30,7 +30,8 @@ class ReviewAdapter : ListAdapter<ReviewDto, ReviewAdapter.ViewHolder>(DIFF) {
         val context = holder.itemView.context
         with(holder.binding) {
             textAuthor.text = review.author.displayName
-            textRating.text = context.getString(R.string.detail_review_item_rating, review.rating)
+            rating.rating = review.rating.toFloat()
+            rating.contentDescription = context.getString(R.string.detail_review_item_rating, review.rating)
             textDate.text = formatServerDate(review.createdAt)
             // A rating-only review has no comment: hide the empty text view.
             textComment.text = review.comment.orEmpty()

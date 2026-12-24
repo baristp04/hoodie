@@ -31,7 +31,7 @@ private const val MAX_NAME_LENGTH = 200
 private const val MAX_ADDRESS_LENGTH = 300
 private const val MAX_PHOTO_BYTES = 5 * 1024 * 1024
 
-/** The server's category values paired with localized labels for the dropdown. */
+/** The server's category values paired with localized labels for the chips. */
 enum class AddPlaceCategory(val apiValue: String, @StringRes val label: Int) {
     CAFE("cafe", R.string.add_category_cafe),
     RESTAURANT("restaurant", R.string.add_category_restaurant),

@@ -15,6 +15,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.hoodie.app.R
 import com.hoodie.app.databinding.FragmentAuthBinding
+import com.hoodie.app.util.limitContentWidth
+import com.hoodie.app.util.showError
 import kotlinx.coroutines.launch
 
 /**
@@ -47,6 +49,7 @@ class AuthFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding.authColumn.limitContentWidth()
 
         binding.buttonSubmit.setOnClickListener { submit() }
         binding.buttonToggleMode.setOnClickListener { viewModel.toggleMode() }
@@ -116,12 +119,12 @@ class AuthFragment : Fragment() {
         binding.textSubtitle.setText(if (isLogin) R.string.auth_subtitle_login else R.string.auth_subtitle_register)
         binding.buttonSubmit.setText(if (isLogin) R.string.auth_button_login else R.string.auth_button_register)
         binding.buttonToggleMode.setText(if (isLogin) R.string.auth_toggle_to_register else R.string.auth_toggle_to_login)
-        binding.layoutDisplayName.isVisible = !isLogin
+        binding.groupDisplayName.isVisible = !isLogin
 
-        // Field errors appear under the field (TextInputLayout.error); null hides them.
-        binding.layoutEmail.error = state.emailError?.let(::getString)
-        binding.layoutPassword.error = state.passwordError?.let(::getString)
-        binding.layoutDisplayName.error = state.displayNameError?.let(::getString)
+        // Field errors appear under the field (showError); null removes them.
+        binding.layoutEmail.showError(state.emailError)
+        binding.layoutPassword.showError(state.passwordError)
+        binding.layoutDisplayName.showError(state.displayNameError)
 
         binding.textFormError.isVisible = state.formError != null
         state.formError?.let(binding.textFormError::setText)

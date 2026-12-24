@@ -1,0 +1,149 @@
+<!DOCTYPE html><html lang="tr" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Giriş yap — Hoodie</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#2E6B5E',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#E6F0ED',
+        'on-primary-container': '#1B1F1E',
+        'surface': '#FFFFFF',
+        'on-surface': '#1B1F1E',
+        'surface-secondary': '#F4F6F5',
+        'on-surface-secondary': '#66706D',
+        'outline': '#E1E6E4',
+        'divider': '#E1E6E4',
+        'star-amber': '#B8860B',
+        'user-location': '#1A73E8',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'dark-primary': '#8FD3C1',
+        'dark-on-primary': '#121615',
+        'dark-primary-container': '#233631',
+        'dark-on-primary-container': '#E8ECEA',
+        'dark-surface': '#121615',
+        'dark-on-surface': '#E8ECEA',
+        'dark-surface-secondary': '#1C2220',
+        'dark-on-surface-secondary': '#9BA5A2',
+        'dark-outline': '#2B3330',
+        'dark-divider': '#2B3330',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+      },
+      fontFamily: {
+        'title': ['"Figtree"', 'sans-serif'],
+        'body': ['"Figtree"', 'sans-serif'],
+        'label': ['"Figtree"', 'sans-serif'],
+      },
+      fontSize: {
+        'screen-title': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'section-title': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-lg-medium': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased">
+  <main class="w-full min-h-[884px] bg-dark-surface flex flex-col justify-between px-md py-lg" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="flex flex-col gap-xl">
+      <!-- Top-left brand mark -->
+      <header class="flex items-center gap-sm pt-sm">
+        <span class="material-symbols-outlined text-[24px] text-dark-primary" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">location_on</span>
+        <span data-design-text-token="section-title" class="font-title text-section-title text-dark-on-surface">Hoodie</span>
+      </header>
+
+      <!-- Screen heading -->
+      <section class="flex flex-col gap-sm">
+        <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="screen-title" class="font-title text-screen-title text-dark-on-surface text-balance">Giriş yap</h1>
+        <p data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-secondary text-pretty">Yakındaki mekanları keşfetmek için hesabına giriş yap.</p>
+      </section>
+
+      <!-- Auth form -->
+      <form class="flex flex-col gap-md" onsubmit="event.preventDefault();">
+        <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-xs w-full">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-dark-on-surface">E-posta</span>
+          <input type="email" inputmode="email" autocomplete="email" placeholder="ornek@eposta.com" class="w-full min-h-2xl px-md rounded-md bg-dark-surface-secondary border border-dark-outline font-body text-body-lg text-dark-on-surface placeholder:text-dark-on-surface-secondary focus:outline-none focus:border-dark-primary focus:ring-1 focus:ring-dark-primary">
+        </label>
+
+        <div data-component-id="input-field-password" data-component-type="input-field" data-component-variant="password" class="flex flex-col gap-xs w-full">
+          <label for="login-password-dark" data-design-text-token="label-lg" class="font-label text-label-lg text-dark-on-surface">Parola</label>
+          <div class="relative flex items-center">
+            <input id="login-password-dark" type="password" autocomplete="current-password" placeholder="••••••••" class="w-full min-h-2xl pl-md pr-2xl rounded-md bg-dark-surface-secondary border border-dark-outline font-body text-body-lg text-dark-on-surface placeholder:text-dark-on-surface-secondary focus:outline-none focus:border-dark-primary focus:ring-1 focus:ring-dark-primary">
+            <button id="toggle-password-btn" type="button" aria-label="Parolayı göster" class="absolute right-0 top-0 bottom-0 w-2xl flex items-center justify-center text-dark-on-surface-secondary hover:text-dark-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary rounded-md">
+              <span id="toggle-password-icon" class="material-symbols-outlined text-[20px]" aria-hidden="true">visibility</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="pt-sm flex flex-col gap-sm">
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full inline-flex items-center justify-center min-h-2xl px-lg rounded-md bg-dark-primary text-dark-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus-visible:ring-offset-2 focus-visible:ring-offset-dark-surface">
+            <span data-design-text-token="label-lg">Giriş yap</span>
+          </button>
+
+          <button data-component-id="button-tertiary" data-component-type="button" data-component-variant="tertiary" type="button" class="w-full inline-flex items-center justify-center min-h-2xl px-md rounded-md text-dark-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-dark-surface-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+            <span data-design-text-token="label-lg">Hesabın yok mu? Kayıt ol</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      const btn = document.getElementById('toggle-password-btn');
+      const input = document.getElementById('login-password-dark');
+      const icon = document.getElementById('toggle-password-icon');
+      if (!btn || !input || !icon) return;
+      btn.addEventListener('click', function () {
+        const isHidden = input.type === 'password';
+        input.type = isHidden ? 'text' : 'password';
+        icon.textContent = isHidden ? 'visibility_off' : 'visibility';
+        btn.setAttribute('aria-label', isHidden ? 'Parolayı gizle' : 'Parolayı göster');
+      });
+    })();
+  </script>
+
+
+</body></html>

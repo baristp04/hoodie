@@ -1,21 +1,26 @@
 package com.hoodie.app.ui.detail
 
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.isVisible
+import androidx.core.widget.NestedScrollView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
-import coil3.load
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.divider.MaterialDividerItemDecoration
 import com.google.android.material.snackbar.Snackbar
-import com.hoodie.app.BuildConfig
 import com.hoodie.app.R
 import com.hoodie.app.data.repo.FavoriteOutcome
 import com.hoodie.app.databinding.FragmentPlaceDetailBinding
+import com.hoodie.app.util.limitContentWidth
 import kotlinx.coroutines.launch
 
 /**
@@ -46,9 +51,24 @@ class PlaceDetailFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding.detailColumn.limitContentWidth()
 
         binding.recycler.layoutManager = LinearLayoutManager(requireContext())
         binding.recycler.adapter = reviewAdapter
+        // Thin line between two reviews, but not after the last one.
+        binding.recycler.addItemDecoration(
+            MaterialDividerItemDecoration(requireContext(), MaterialDividerItemDecoration.VERTICAL).apply {
+                isLastItemDecorated = false
+            },
+        )
+
+        binding.buttonBack.setOnClickListener { findNavController().navigateUp() }
+        // The round buttons lie over the cover photo and scroll away together with it.
+        binding.scrollContent.setOnScrollChangeListener(
+            NestedScrollView.OnScrollChangeListener { _, _, scrollY, _, _ ->
+                binding.floatingButtons.translationY = -scrollY.toFloat()
+            },
+        )
 
         binding.buttonRetry.setOnClickListener { viewModel.retry() }
         binding.buttonFavorite.setOnClickListener { viewModel.toggleFavorite() }
@@ -76,6 +96,8 @@ class PlaceDetailFragment : Fragment() {
         binding.progress.visibility = if (state is DetailUiState.Loading) View.VISIBLE else View.GONE
         binding.errorGroup.visibility = if (state is DetailUiState.Error) View.VISIBLE else View.GONE
         binding.scrollContent.visibility = if (state is DetailUiState.Content) View.VISIBLE else View.GONE
+        // Back is always available; there is nothing to mark as favorite until the place is loaded.
+        binding.buttonFavorite.isVisible = state is DetailUiState.Content
 
         when (state) {
             is DetailUiState.Loading -> Unit
@@ -94,19 +116,15 @@ class PlaceDetailFragment : Fragment() {
     private fun renderContent(content: DetailContent) = with(binding) {
         textName.text = content.name
         textCategory.setText(categoryLabelRes(content.category))
-        textRating.text = content.averageRating?.let {
-            getString(R.string.detail_rating_format, it, content.reviewCount)
-        } ?: getString(R.string.detail_rating_none)
+        textRating.text =
+            ratingText(requireContext(), content.averageRating, content.reviewCount, R.string.detail_rating_format)
 
         // Optional fields: hide the view instead of showing an empty line.
         bindOptionalText(textAddress, content.address)
         bindOptionalText(textDescription, content.description)
         bindOptionalText(textCreatedBy, content.creatorName?.let { getString(R.string.detail_created_by, it) })
 
-        // Cover photo: the server sends a relative path that is joined with the base URL.
-        val cover = content.coverPhotoPath
-        imageCover.visibility = if (cover == null) View.GONE else View.VISIBLE
-        if (cover != null) imageCover.load(photoUrl(BuildConfig.API_BASE_URL, cover))
+        imageCover.loadCover(content.coverPhotoPath, content.category)
 
         // In the offline copy there are no reviews to show and a review cannot be sent.
         textOfflineNotice.visibility = if (content.isOfflineCopy) View.VISIBLE else View.GONE
@@ -121,8 +139,18 @@ class PlaceDetailFragment : Fragment() {
         view.visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE
     }
 
-    private fun renderFavoriteButton(isFavorite: Boolean) {
-        binding.buttonFavorite.setText(
+    /** Filled green heart = favorite, outlined dark heart = not one. */
+    private fun renderFavoriteButton(isFavorite: Boolean) = with(binding.buttonFavorite) {
+        setImageResource(if (isFavorite) R.drawable.ic_favorite_filled else R.drawable.ic_favorite)
+        imageTintList = ColorStateList.valueOf(
+            MaterialColors.getColor(
+                this,
+                if (isFavorite) androidx.appcompat.R.attr.colorPrimary
+                else com.google.android.material.R.attr.colorOnSurface,
+            ),
+        )
+        // The button has no text, so screen readers read what a tap will do.
+        contentDescription = getString(
             if (isFavorite) R.string.detail_button_favorite_remove else R.string.detail_button_favorite_add,
         )
     }

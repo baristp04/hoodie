@@ -3,6 +3,9 @@
     Layout of the single Activity: a toolbar on top and, below it, the NavHostFragment
     in which the Navigation Component swaps the screens (Fragments).
 
+    Only the add place and saved places screens use the toolbar. MainActivity hides
+    toolbar_group on the other screens, which draw their own controls.
+
     The NavHostFragment has no app:navGraph attribute on purpose: MainActivity sets the
     graph in code, because the first screen depends on whether a token is stored
     (login screen or explore screen).
@@ -14,10 +17,25 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/toolbar"
+    <LinearLayout
+        android:id="@+id/toolbar_group"
         android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize" />
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <!-- The insets put the title 8dp after the 56dp wide back button.
+             The arrow's green color comes from drawerArrowStyle in themes.xml. -->
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            app:contentInsetStartWithNavigation="0dp"
+            app:titleMarginStart="8dp" />
+
+        <com.google.android.material.divider.MaterialDivider
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
 
     <androidx.fragment.app.FragmentContainerView
         android:id="@+id/nav_host_fragment"
