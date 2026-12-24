@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Background of the selected place pin: a larger green circle whose tip marks the place. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="54dp"
+    android:viewportWidth="48"
+    android:viewportHeight="54">
+    <!-- White outline: the tip first, then the circle over it -->
+    <path
+        android:fillColor="@color/hoodie_surface"
+        android:pathData="M15,45 L24,54 L33,45 L24,36 Z" />
+    <path
+        android:fillColor="@color/hoodie_surface"
+        android:pathData="M24,0 A24,24 0,1 0,24 48 A24,24 0,1 0,24 0 Z" />
+    <!-- Green body -->
+    <path
+        android:fillColor="@color/hoodie_green"
+        android:pathData="M17,44 L24,51 L31,44 L24,37 Z" />
+    <path
+        android:fillColor="@color/hoodie_green"
+        android:pathData="M24,3 A21,21 0,1 0,24 45 A21,21 0,1 0,24 3 Z" />
+</vector>

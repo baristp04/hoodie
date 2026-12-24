@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    One category on the add place screen (Person B). AddPlaceFragment adds a chip per
+    category. saveEnabled="false": the ViewModel remembers the selection, and the chips have
+    no fixed ids, so Android's own state saving could restore it to the wrong chip.
+-->
+<com.google.android.material.chip.Chip xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Widget.Hoodie.CategoryChip"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:saveEnabled="false" />

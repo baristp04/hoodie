@@ -10,7 +10,6 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ArrayAdapter
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -27,11 +26,13 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import coil3.load
 import coil3.request.Disposable
+import com.google.android.material.chip.Chip
 import com.hoodie.app.R
 import com.hoodie.app.databinding.FragmentAddPlaceBinding
 import com.hoodie.app.ui.explore.ExploreCoordinates
 import com.hoodie.app.ui.map.configureHoodieMap
 import com.hoodie.app.ui.map.prepareMapCache
+import com.hoodie.app.util.showError
 import kotlinx.coroutines.launch
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.util.GeoPoint
@@ -52,6 +53,7 @@ class AddPlaceFragment : Fragment() {
     private var locationMarker: Marker? = null
     private var renderedPhoto: AddPlacePhoto? = null
     private var photoRequest: Disposable? = null
+    private var categoryChips: Map<AddPlaceCategory, Chip> = emptyMap()
     private var rendering = false
     private var reportedPlaceId: Long? = null
     private var lastErrorTarget: Int? = null
@@ -76,10 +78,13 @@ class AddPlaceFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         configureLocationMap(savedInstanceState)
-        val categories = AddPlaceCategory.entries
-        binding.inputCategory.setAdapter(ArrayAdapter(requireContext(), android.R.layout.simple_list_item_1, categories.map { getString(it.label) }))
-        binding.inputCategory.setOnItemClickListener { _, _, position, _ ->
-            viewModel.selectCategory(categories[position])
+        // One chip per category, in the order of the enum. The ChipGroup allows one selection.
+        categoryChips = AddPlaceCategory.entries.associateWith { category ->
+            val chip = layoutInflater.inflate(R.layout.item_category_chip, binding.categoryChips, false) as Chip
+            chip.setText(category.label)
+            chip.setOnClickListener { viewModel.selectCategory(category) }
+            binding.categoryChips.addView(chip)
+            chip
         }
         binding.buttonUseCurrentLocation.setOnClickListener {
             viewModel.state.value.userLocation?.let { location ->
@@ -87,13 +92,8 @@ class AddPlaceFragment : Fragment() {
                 binding.locationMap.controller.setCenter(GeoPoint(location.latitude, location.longitude))
             }
         }
-        binding.buttonChoosePhoto.setOnClickListener {
-            try {
-                photoPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
-            } catch (_: ActivityNotFoundException) {
-                Toast.makeText(requireContext(), R.string.add_error_photo_read, Toast.LENGTH_SHORT).show()
-            }
-        }
+        binding.buttonChoosePhoto.setOnClickListener { openPhotoPicker() }
+        binding.buttonChangePhoto.setOnClickListener { openPhotoPicker() }
         binding.buttonRemovePhoto.setOnClickListener { viewModel.removePhoto() }
         binding.buttonSubmitPlace.setOnClickListener {
             WindowCompat.getInsetsController(requireActivity().window, binding.root).hide(WindowInsetsCompat.Type.ime())
@@ -110,6 +110,14 @@ class AddPlaceFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 viewModel.state.collect { render(it) }
             }
+        }
+    }
+
+    private fun openPhotoPicker() {
+        try {
+            photoPicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(requireContext(), R.string.add_error_photo_read, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -152,9 +160,9 @@ class AddPlaceFragment : Fragment() {
         }))
         locationMarker = Marker(map).apply {
             position = GeoPoint(location.latitude, location.longitude)
-            icon = ContextCompat.getDrawable(requireContext(), R.drawable.explore_place_marker)
+            icon = ContextCompat.getDrawable(requireContext(), R.drawable.add_location_pin)
             title = getString(R.string.add_location_pin)
-            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            setAnchor(Marker.ANCHOR_CENTER, PIN_TIP)
             setInfoWindow(null)
             setOnMarkerClickListener { _, _ -> true }
             map.overlays.add(this)
@@ -205,17 +213,20 @@ class AddPlaceFragment : Fragment() {
             if (binding.inputName.text?.toString() != state.name) binding.inputName.setText(state.name)
             if (binding.inputDescription.text?.toString() != state.description) binding.inputDescription.setText(state.description)
             if (binding.inputAddress.text?.toString() != state.address) binding.inputAddress.setText(state.address)
-            val categoryLabel = state.category?.let { getString(it.label) }.orEmpty()
-            if (binding.inputCategory.text?.toString() != categoryLabel) binding.inputCategory.setText(categoryLabel, false)
         } finally {
             rendering = false
         }
 
-        binding.layoutName.error = state.nameError?.let(::getString)
-        binding.layoutCategory.error = state.categoryError?.let(::getString)
-        binding.layoutAddress.error = state.addressError?.let(::getString)
+        binding.layoutName.showError(state.nameError)
+        categoryChips.forEach { (category, chip) ->
+            chip.isChecked = category == state.category
+            chip.isEnabled = state.canEditDetails
+        }
+        binding.textCategoryError.isVisible = state.categoryError != null
+        state.categoryError?.let(binding.textCategoryError::setText)
+        binding.layoutAddress.showError(state.addressError)
         binding.textSavedPlace.isVisible = state.createdPlaceId != null && !state.isSaving
-        listOf(binding.layoutName, binding.layoutCategory, binding.layoutDescription, binding.layoutAddress)
+        listOf(binding.layoutName, binding.layoutDescription, binding.layoutAddress)
             .forEach { it.isEnabled = state.canEditDetails }
         binding.textLocationHint.isVisible = state.canEditDetails
         binding.buttonUseCurrentLocation.isVisible = state.canEditDetails && state.userLocation != null && hasLocationPermission()
@@ -242,8 +253,8 @@ class AddPlaceFragment : Fragment() {
         binding.buttonFinishWithoutPhoto.isVisible = partiallySaved && !state.isSaving
         binding.buttonFinishWithoutPhoto.isEnabled = state.canEditPhoto
 
-        // Error text and partial-save actions can expand the form below the previous
-        // scroll position. Keep the failure and its recovery controls visible together.
+        // The error itself is in the fixed footer. After a failed upload, also bring the
+        // photo controls at the end of the form into view, since another photo may help.
         if (state.saveError != null && state.saveError != lastSaveError &&
             state.nameError == null && state.categoryError == null && state.addressError == null
         ) {
@@ -256,7 +267,7 @@ class AddPlaceFragment : Fragment() {
         // into view once, without jumping to it on every state update.
         val errorTarget = when {
             state.nameError != null -> R.id.layout_name
-            state.categoryError != null -> R.id.layout_category
+            state.categoryError != null -> R.id.category_chips
             state.addressError != null -> R.id.layout_address
             else -> null
         }
@@ -266,9 +277,9 @@ class AddPlaceFragment : Fragment() {
 
     private fun scrollToValidationError(state: AddPlaceUiState) {
         val field = when {
-            state.nameError != null -> binding.layoutName
-            state.categoryError != null -> binding.layoutCategory
-            state.addressError != null -> binding.layoutAddress
+            state.nameError != null -> binding.labelName
+            state.categoryError != null -> binding.labelCategory
+            state.addressError != null -> binding.labelAddress
             else -> return
         }
         binding.addScroll.smoothScrollTo(0, field.top)
@@ -282,13 +293,12 @@ class AddPlaceFragment : Fragment() {
             if (photo == null) binding.imagePhoto.setImageDrawable(null)
             renderedPhoto = photo
         }
-        binding.imagePhoto.isVisible = photo != null
-        binding.textPhotoName.isVisible = photo != null
+        // Either the empty photo area or the preview with its two buttons.
+        binding.buttonChoosePhoto.isVisible = photo == null
+        binding.groupPhoto.isVisible = photo != null
         binding.textPhotoName.text = photo?.name.orEmpty()
-        binding.buttonChoosePhoto.setText(if (photo == null) R.string.add_button_choose_photo else R.string.add_button_change_photo)
-        binding.buttonChoosePhoto.isEnabled = state.canEditPhoto
-        binding.buttonRemovePhoto.isVisible = photo != null
-        binding.buttonRemovePhoto.isEnabled = state.canEditPhoto
+        listOf(binding.buttonChoosePhoto, binding.buttonChangePhoto, binding.buttonRemovePhoto)
+            .forEach { it.isEnabled = state.canEditPhoto }
         binding.textPhotoError.isVisible = state.photoError != null
         state.photoError?.let(binding.textPhotoError::setText)
     }
@@ -320,6 +330,7 @@ class AddPlaceFragment : Fragment() {
         photoRequest?.dispose()
         photoRequest = null
         renderedPhoto = null
+        categoryChips = emptyMap()
         binding.locationMap.onDetach()
         locationMarker = null
         lastErrorTarget = null
@@ -330,6 +341,9 @@ class AddPlaceFragment : Fragment() {
 
     companion object {
         private const val DEFAULT_ZOOM = 15.0
+
+        /** The pin's tip is at 88 of the icon's 96 units; the space below it is empty. */
+        private const val PIN_TIP = 88f / 96f
         private const val MAP_LATITUDE = "addMapLatitude"
         private const val MAP_LONGITUDE = "addMapLongitude"
         private const val MAP_ZOOM = "addMapZoom"

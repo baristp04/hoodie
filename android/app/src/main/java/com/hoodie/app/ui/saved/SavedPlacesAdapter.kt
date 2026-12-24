@@ -6,14 +6,12 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import coil3.dispose
-import coil3.load
-import com.hoodie.app.BuildConfig
 import com.hoodie.app.R
 import com.hoodie.app.data.local.FavoritePlaceEntity
 import com.hoodie.app.databinding.ItemSavedPlaceBinding
 import com.hoodie.app.ui.detail.categoryLabelRes
-import com.hoodie.app.ui.detail.photoUrl
+import com.hoodie.app.ui.detail.loadCover
+import com.hoodie.app.ui.detail.ratingText
 
 /**
  * Rows of the saved places list. Owner: Person C.
@@ -37,22 +35,14 @@ class SavedPlacesAdapter(
         with(holder.binding) {
             textName.text = place.name
             textCategory.setText(categoryLabelRes(place.category))
-            textRating.text = place.averageRating?.let {
-                context.getString(R.string.saved_rating_format, it, place.reviewCount)
-            } ?: context.getString(R.string.saved_rating_none)
+            textRating.text =
+                ratingText(context, place.averageRating, place.reviewCount, R.string.place_rating_format)
 
             // A favorite added offline is marked until the server has it.
             textPending.visibility =
                 if (place.syncState == FavoritePlaceEntity.SYNC_PENDING_ADD) View.VISIBLE else View.GONE
 
-            // Rows are recycled: dispose() cancels a still-running load of the previous place.
-            val cover = place.coverPhotoUrl
-            if (cover != null) {
-                imageCover.load(photoUrl(BuildConfig.API_BASE_URL, cover))
-            } else {
-                imageCover.dispose()
-                imageCover.setImageResource(R.drawable.explore_place_marker)
-            }
+            imageCover.loadCover(place.coverPhotoUrl, place.category)
             root.setOnClickListener { onClick(place.id) }
         }
     }

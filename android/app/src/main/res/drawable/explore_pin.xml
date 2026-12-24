@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Background of a place pin: a white circle with a green border. The category icon is
+    drawn on top in code. The circle is 32dp; the empty edge enlarges the touch area to 40dp.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <path
+        android:fillColor="@color/hoodie_surface"
+        android:pathData="M20,5 A15,15 0,1 0,20 35 A15,15 0,1 0,20 5 Z"
+        android:strokeWidth="2"
+        android:strokeColor="@color/hoodie_green" />
+</vector>

@@ -17,14 +17,28 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:paddingStart="16dp"
+        android:paddingTop="32dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="24dp">
+
+        <!-- Brand mark: the pin and the app name (this screen has no toolbar) -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:drawablePadding="8dp"
+            android:gravity="center_vertical"
+            android:text="@string/app_name"
+            android:textAppearance="?attr/textAppearanceTitleMedium"
+            app:drawableStartCompat="@drawable/ic_location_filled"
+            app:drawableTint="?attr/colorPrimary" />
 
         <!-- Headline: "Giriş yap" or "Hesap oluştur", set by AuthFragment -->
         <TextView
             android:id="@+id/text_headline"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="32dp"
             android:textAppearance="?attr/textAppearanceHeadlineSmall"
             tools:text="@string/auth_headline_login" />
 
@@ -32,64 +46,90 @@
             android:id="@+id/text_subtitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="16dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="32dp"
             android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorOnSurfaceVariant"
             tools:text="@string/auth_subtitle_login" />
 
-        <!-- Display name: only visible in register mode -->
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/layout_display_name"
-            style="?attr/textInputOutlinedStyle"
+        <!-- Display name: the label and the field are only visible in register mode -->
+        <LinearLayout
+            android:id="@+id/group_display_name"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:hint="@string/auth_hint_display_name"
+            android:layout_marginBottom="16dp"
+            android:orientation="vertical"
             android:visibility="gone"
             tools:visibility="visible">
 
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/input_display_name"
+            <TextView
+                style="@style/Widget.Hoodie.FieldLabel"
+                android:labelFor="@id/input_display_name"
+                android:text="@string/auth_hint_display_name" />
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/layout_display_name"
+                style="@style/Widget.Hoodie.TextInputLayout"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:autofillHints="name"
-                android:imeOptions="actionNext"
-                android:inputType="textPersonName|textCapWords"
-                android:maxLines="1" />
-        </com.google.android.material.textfield.TextInputLayout>
+                android:layout_height="wrap_content">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/input_display_name"
+                    style="@style/Widget.Hoodie.TextInputEditText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:autofillHints="name"
+                    android:hint="@string/auth_example_display_name"
+                    android:imeOptions="actionNext"
+                    android:inputType="textPersonName|textCapWords"
+                    android:maxLines="1" />
+            </com.google.android.material.textfield.TextInputLayout>
+        </LinearLayout>
+
+        <TextView
+            style="@style/Widget.Hoodie.FieldLabel"
+            android:labelFor="@id/input_email"
+            android:text="@string/auth_hint_email" />
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/layout_email"
-            style="?attr/textInputOutlinedStyle"
+            style="@style/Widget.Hoodie.TextInputLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:hint="@string/auth_hint_email">
+            android:layout_marginBottom="16dp">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/input_email"
+                style="@style/Widget.Hoodie.TextInputEditText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:autofillHints="emailAddress"
+                android:hint="@string/auth_example_email"
                 android:imeOptions="actionNext"
                 android:inputType="textEmailAddress"
                 android:maxLines="1" />
         </com.google.android.material.textfield.TextInputLayout>
 
+        <TextView
+            style="@style/Widget.Hoodie.FieldLabel"
+            android:labelFor="@id/input_password"
+            android:text="@string/auth_hint_password" />
+
         <!-- endIconMode="password_toggle": eye icon that shows/hides the password -->
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/layout_password"
-            style="?attr/textInputOutlinedStyle"
+            style="@style/Widget.Hoodie.TextInputLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="@string/auth_hint_password"
             app:endIconMode="password_toggle">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/input_password"
+                style="@style/Widget.Hoodie.TextInputEditText"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:autofillHints="password"
+                android:hint="@string/auth_example_password"
                 android:imeOptions="actionDone"
                 android:inputType="textPassword"
                 android:maxLines="1" />
@@ -111,7 +151,7 @@
             android:id="@+id/button_submit"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="24dp"
             tools:text="@string/auth_button_login" />
 
         <!-- Shown while the request runs (the button is disabled at the same time) -->
@@ -119,18 +159,16 @@
             android:id="@+id/progress"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="4dp"
             android:indeterminate="true"
             android:visibility="invisible" />
 
         <!-- Switches between login and register -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/button_toggle_mode"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
+            style="@style/Widget.Hoodie.Button.Text"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="8dp"
             tools:text="@string/auth_toggle_to_register" />
 
     </LinearLayout>

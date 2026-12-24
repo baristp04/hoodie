@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The map uses all available space; the controls below it stay clear of map attribution. -->
+<!--
+    Explore screen (Person B): the map with floating controls and a panel at the bottom.
+
+    The panel shows the selected place, or the location and search status while no place is
+    selected. It is a neighbor of the map instead of covering it, so the center of the map
+    (which "Bu bölgede ara" and "Mekan ekle" use) is the center the user sees. The negative
+    margin only lets the map continue behind the panel's rounded corners.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical">
@@ -17,92 +25,239 @@
             android:layout_height="match_parent"
             android:contentDescription="@string/explore_map_description" />
 
-        <!-- Open the creation form using the map's currently visible center. -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/button_add_place"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top|end"
-            android:layout_marginTop="12dp"
-            android:layout_marginEnd="12dp"
-            android:text="@string/explore_button_add_place"
-            app:icon="@drawable/explore_add_place" />
-
-        <!-- Always show the tile data attribution and link to the license. -->
-        <TextView
-            android:id="@+id/map_attribution"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="bottom|end"
-            android:layout_marginEnd="8dp"
-            android:layout_marginBottom="8dp"
-            android:background="?attr/colorSurface"
-            android:clickable="true"
-            android:focusable="true"
-            android:paddingStart="8dp"
-            android:paddingTop="6dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="6dp"
-            android:text="@string/explore_osm_attribution"
-            android:textAppearance="?attr/textAppearanceLabelSmall"
-            android:textColor="?attr/colorOnSurface" />
-    </FrameLayout>
-
-    <com.google.android.material.progressindicator.LinearProgressIndicator
-        android:id="@+id/places_progress"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:indeterminate="true"
-        android:visibility="invisible" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingStart="16dp"
-        android:paddingTop="8dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="8dp">
-
-        <TextView
-            android:id="@+id/text_location_status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:accessibilityLiveRegion="polite"
-            android:text="@string/explore_location_permission_required"
-            android:textAppearance="?attr/textAppearanceBodySmall" />
-
-        <TextView
-            android:id="@+id/text_places_status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:accessibilityLiveRegion="polite"
-            android:text="@string/explore_places_loading"
-            android:textAppearance="?attr/textAppearanceBodyMedium" />
-
+        <!-- One row, so the search button can never overlap the round ones on a narrow screen.
+             The 48dp start padding balances them and keeps it close to the middle. -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:orientation="horizontal">
+            android:layout_gravity="top"
+            android:clipToPadding="false"
+            android:clipChildren="false"
+            android:orientation="horizontal"
+            android:padding="16dp">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/button_location"
+            <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
-                android:text="@string/explore_button_location" />
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:paddingStart="48dp"
+                android:paddingEnd="0dp">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/button_search_area"
-                style="@style/Widget.Material3.Button.OutlinedButton"
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/button_search_area"
+                    style="@style/Widget.Hoodie.Button.Floating.Pill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:text="@string/explore_button_search_area" />
+            </FrameLayout>
+
+            <ImageButton
+                android:id="@+id/button_saved"
+                style="@style/Widget.Hoodie.FloatingIconButton"
+                android:contentDescription="@string/saved_menu_open"
+                app:srcCompat="@drawable/ic_favorite" />
+
+            <!-- Opens the menu with "Çıkış yap" -->
+            <ImageButton
+                android:id="@+id/button_more"
+                style="@style/Widget.Hoodie.FloatingIconButton"
+                android:layout_marginStart="8dp"
+                android:contentDescription="@string/explore_button_more"
+                app:srcCompat="@drawable/ic_more_vert" />
+        </LinearLayout>
+
+        <!-- One row, so on a narrow screen the attribution wraps instead of running under the
+             buttons. The bottom padding is 16dp plus the 12dp that the panel overlaps. -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:gravity="bottom"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingTop="16dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="28dp">
+
+            <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/explore_button_search_area" />
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1">
+
+                <!-- Always show the tile data attribution and link to the license. -->
+                <TextView
+                    android:id="@+id/map_attribution"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_map_attribution"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingStart="8dp"
+                    android:paddingTop="4dp"
+                    android:paddingEnd="8dp"
+                    android:paddingBottom="4dp"
+                    android:text="@string/explore_osm_attribution"
+                    android:textAppearance="?attr/textAppearanceBodySmall" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:gravity="end"
+                android:orientation="vertical">
+
+                <ImageButton
+                    android:id="@+id/button_location"
+                    style="@style/Widget.Hoodie.FloatingIconButton"
+                    android:contentDescription="@string/explore_button_location"
+                    app:srcCompat="@drawable/ic_my_location" />
+
+                <!-- Open the creation form using the map's currently visible center. -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/button_add_place"
+                    style="@style/Widget.Hoodie.Button.Floating"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/explore_button_add_place"
+                    app:icon="@drawable/ic_add" />
+            </LinearLayout>
         </LinearLayout>
-    </LinearLayout>
+    </FrameLayout>
+
+    <!-- The minimum height keeps the map from resizing when the panel content changes -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="-12dp"
+        android:background="@drawable/bg_bottom_panel"
+        android:clipToOutline="true"
+        android:elevation="8dp"
+        android:minHeight="104dp">
+
+        <!-- Shown while no place is selected -->
+        <LinearLayout
+            android:id="@+id/group_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:id="@+id/text_places_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityLiveRegion="polite"
+                android:text="@string/explore_places_loading"
+                android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+            <TextView
+                android:id="@+id/text_location_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:accessibilityLiveRegion="polite"
+                android:text="@string/explore_location_permission_required"
+                android:textAppearance="?attr/textAppearanceBodySmall"
+                android:textColor="?attr/colorOnSurfaceVariant" />
+
+            <!-- Only visible when the user has to change a system setting -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/button_location_settings"
+                style="@style/Widget.Hoodie.Button.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="-12dp"
+                android:visibility="gone"
+                tools:text="@string/explore_button_location_settings" />
+        </LinearLayout>
+
+        <!-- The selected place; tapping it opens the detail screen -->
+        <LinearLayout
+            android:id="@+id/group_selected_place"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="16dp"
+            android:visibility="gone">
+
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/image_selected_cover"
+                style="@style/Widget.Hoodie.PlaceThumbnail"
+                android:importantForAccessibility="no" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/text_selected_name"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textAppearance="?attr/textAppearanceTitleMedium"
+                        tools:text="Moda Kahve" />
+
+                    <TextView
+                        android:id="@+id/text_selected_distance"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        tools:text="350 m" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/text_selected_category"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    tools:text="@string/add_category_cafe" />
+
+                <TextView
+                    android:id="@+id/text_selected_rating"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    tools:text="4,6 ★ · 12 yorum" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Along the bottom edge of the panel while places are being loaded -->
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/places_progress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:indeterminate="true"
+            android:visibility="invisible" />
+    </FrameLayout>
 
 </LinearLayout>

@@ -6,44 +6,58 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.LayerDrawable
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.provider.Settings
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.net.toUri
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
+import com.google.android.material.color.MaterialColors
 import com.hoodie.app.R
 import com.hoodie.app.data.remote.dto.PlaceDto
+import com.hoodie.app.data.repo.AuthRepository
 import com.hoodie.app.databinding.FragmentExploreMapBinding
 import com.hoodie.app.ui.add.AddPlaceNavigation
+import com.hoodie.app.ui.detail.TURKISH
+import com.hoodie.app.ui.detail.categoryIconRes
+import com.hoodie.app.ui.detail.categoryLabelRes
+import com.hoodie.app.ui.detail.loadCover
+import com.hoodie.app.ui.detail.ratingText
 import com.hoodie.app.ui.map.configureHoodieMap
 import com.hoodie.app.ui.map.prepareMapCache
-import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 
 /**
  * Explore screen (Person B). Shows a pannable OpenStreetMap and obtains a foreground
  * device location only after permission is granted. Searching from the map's center
- * also works when location access is unavailable. Each nearby result has its own
- * interactive place marker that opens the detail screen with the selected place ID.
+ * also works when location access is unavailable. Each nearby result has its own pin:
+ * tapping it shows the place in the panel below the map, and tapping the panel opens the
+ * detail screen. The screen also holds the entries to saved places and logging out.
  */
 class ExploreMapFragment : Fragment() {
 
@@ -52,8 +66,10 @@ class ExploreMapFragment : Fragment() {
     private val binding get() = _binding!!
     private val viewModel: ExploreMapViewModel by viewModels()
     private var userMarker: Marker? = null
-    private val placeMarkers = mutableListOf<Marker>()
+    // Pins by place id, plus what they were last drawn for (see renderPlaceMarkers).
+    private val placeMarkers = mutableMapOf<Long, Marker>()
     private var renderedPlaces: List<PlaceDto> = emptyList()
+    private var renderedSelectionId: Long? = null
 
     // Keep the last visible camera when the map's view is destroyed on navigation.
     // A return from place details should preserve the zoom and the panned area.
@@ -98,7 +114,30 @@ class ExploreMapFragment : Fragment() {
         map.controller.setZoom(zoom)
         map.controller.setCenter(GeoPoint(latitude, longitude))
 
+        // A tap on the map beside the pins closes the selected place. The overlay is added
+        // first, so pins (drawn later) get the tap before it.
+        map.overlays.add(MapEventsOverlay(object : MapEventsReceiver {
+            override fun singleTapConfirmedHelper(point: GeoPoint): Boolean {
+                viewModel.selectPlace(null)
+                return false
+            }
+
+            override fun longPressHelper(point: GeoPoint): Boolean = false
+        }))
+
         binding.buttonLocation.setOnClickListener { onLocationClicked() }
+        binding.buttonLocationSettings.setOnClickListener { onLocationClicked() }
+        binding.groupSelectedPlace.setOnClickListener {
+            viewModel.state.value.selectedPlaceId?.let(::openPlaceDetail)
+        }
+        binding.buttonSaved.setOnClickListener {
+            val navController = findNavController()
+            // A rapid second tap may already have left this screen.
+            if (navController.currentDestination?.id == R.id.exploreMapFragment) {
+                navController.navigate(R.id.action_explore_to_saved)
+            }
+        }
+        binding.buttonMore.setOnClickListener(::showMenu)
         binding.buttonAddPlace.setOnClickListener {
             val navController = findNavController()
             if (navController.currentDestination?.id == R.id.exploreMapFragment) {
@@ -192,8 +231,24 @@ class ExploreMapFragment : Fragment() {
         }
     }
 
+    /** Opens the three dots menu, which holds "Log out". */
+    private fun showMenu(anchor: View) {
+        PopupMenu(requireContext(), anchor, Gravity.END).apply {
+            inflate(R.menu.menu_explore)
+            setOnMenuItemClickListener { item ->
+                // Only the token is deleted here; MainActivity.observeSession() then opens the
+                // login screen, exactly as it does after a 401.
+                if (item.itemId == R.id.action_logout) AuthRepository().logout()
+                true
+            }
+            show()
+        }
+    }
+
     /** Keep the permission request tied to an explicit user action on the map screen. */
     private fun onLocationClicked() {
+        // The panel must show the outcome of the request instead of the selected place.
+        viewModel.selectPlace(null)
         when {
             hasLocationPermission() -> {
                 if (viewModel.state.value.locationStatus == ExploreLocationStatus.LOCATION_DISABLED) {
@@ -341,39 +396,77 @@ class ExploreMapFragment : Fragment() {
     }
 
     /**
-     * Replace just the result markers when the nearby list changes. The ViewModel clears
-     * the list while a new search is loading or if it fails, so outdated pins disappear.
-     * Location-status changes and repeated state emissions must not duplicate the pins.
+     * Replace the pins when the nearby list changes, and restyle at most two pins when only
+     * the selection changes. The ViewModel clears the list while a new search is loading or
+     * if it fails, so outdated pins disappear. Location-status changes and repeated state
+     * emissions must not duplicate the pins.
      */
-    private fun renderPlaceMarkers(places: List<PlaceDto>) {
-        if (places == renderedPlaces) return
+    private fun renderPlaceMarkers(places: List<PlaceDto>, selectedId: Long?) {
+        if (places == renderedPlaces && selectedId == renderedSelectionId) return
         val map = binding.mapView
-        placeMarkers.forEach { marker ->
-            map.overlays.remove(marker)
-            marker.onDetach(map)
-        }
-        placeMarkers.clear()
-
-        places.forEach { place ->
-            val marker = Marker(map).apply {
-                id = place.id.toString()
-                title = place.name
-                position = GeoPoint(place.latitude, place.longitude)
-                icon = ContextCompat.getDrawable(requireContext(), R.drawable.explore_place_marker)
-                // The pin's tip lies on the place coordinates. Tapping it opens details
-                // directly, without the default osmdroid information bubble.
-                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                setInfoWindow(null)
-                setOnMarkerClickListener { _, _ ->
-                    openPlaceDetail(place.id)
-                    true
-                }
+        if (places != renderedPlaces) {
+            placeMarkers.values.forEach { marker ->
+                map.overlays.remove(marker)
+                marker.onDetach(map)
             }
-            placeMarkers.add(marker)
-            map.overlays.add(marker)
+            placeMarkers.clear()
+            places.forEach { place ->
+                val marker = Marker(map).apply {
+                    id = place.id.toString()
+                    title = place.name
+                    position = GeoPoint(place.latitude, place.longitude)
+                    // The panel replaces the default osmdroid information bubble.
+                    setInfoWindow(null)
+                    setOnMarkerClickListener { _, _ ->
+                        viewModel.selectPlace(place.id)
+                        true
+                    }
+                }
+                stylePin(marker, place, selected = place.id == selectedId)
+                placeMarkers[place.id] = marker
+                map.overlays.add(marker)
+            }
+        } else {
+            places.filter { it.id == selectedId || it.id == renderedSelectionId }.forEach { place ->
+                stylePin(placeMarkers.getValue(place.id), place, selected = place.id == selectedId)
+            }
+        }
+        // The last overlay is drawn on top, so neighbors do not cover the selected pin.
+        placeMarkers[selectedId]?.let { selected ->
+            map.overlays.remove(selected)
+            map.overlays.add(selected)
         }
         renderedPlaces = places
+        renderedSelectionId = selectedId
         map.invalidate()
+    }
+
+    /** White circle around the place, or a larger green pin whose tip points at it. */
+    private fun stylePin(marker: Marker, place: PlaceDto, selected: Boolean) {
+        marker.icon = pinIcon(place.category, selected)
+        marker.setAnchor(Marker.ANCHOR_CENTER, if (selected) Marker.ANCHOR_BOTTOM else Marker.ANCHOR_CENTER)
+    }
+
+    /** Draws the category icon on top of the pin background. */
+    private fun pinIcon(category: String, selected: Boolean): Drawable {
+        val context = requireContext()
+        val background = ContextCompat.getDrawable(
+            context, if (selected) R.drawable.explore_pin_selected else R.drawable.explore_pin,
+        )!!
+        val icon = ContextCompat.getDrawable(context, categoryIconRes(category))!!.mutate()
+        icon.setTint(ContextCompat.getColor(context, if (selected) R.color.hoodie_surface else R.color.hoodie_green))
+        val density = resources.displayMetrics.density
+        val size = ((if (selected) 24 else 18) * density).toInt()
+        return LayerDrawable(arrayOf(background, icon)).apply {
+            setLayerSize(1, size, size)
+            if (selected) {
+                // Center the icon in the 48dp circle, not in the whole pin with its tip.
+                setLayerGravity(1, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+                setLayerInsetTop(1, (12 * density).toInt())
+            } else {
+                setLayerGravity(1, Gravity.CENTER)
+            }
+        }
     }
 
     /** Pass the database's Long ID via Role A's existing navigation graph to Role C. */
@@ -389,7 +482,8 @@ class ExploreMapFragment : Fragment() {
 
     private fun render(state: ExploreUiState) {
         renderUserLocation(state.userLocation)
-        renderPlaceMarkers(state.places)
+        renderPlaceMarkers(state.places, state.selectedPlaceId)
+        renderSelectedPlace(state)
         val locationMessage = when (state.locationStatus) {
             ExploreLocationStatus.PERMISSION_REQUIRED -> R.string.explore_location_permission_required
             ExploreLocationStatus.PERMISSION_DENIED,
@@ -401,11 +495,16 @@ class ExploreMapFragment : Fragment() {
         }
         binding.textLocationStatus.setText(locationMessage)
         binding.buttonLocation.isEnabled = state.locationStatus != ExploreLocationStatus.LOCATING
-        binding.buttonLocation.setText(when {
-            state.locationStatus == ExploreLocationStatus.LOCATION_DISABLED -> R.string.explore_button_location_settings
-            state.locationStatus == ExploreLocationStatus.PERMISSION_SETTINGS_REQUIRED -> R.string.explore_button_permission_settings
-            else -> R.string.explore_button_location
-        })
+        // The round button has no text. When a tap opens a system settings page instead of
+        // searching, the panel also offers it as a button that says so.
+        val settingsLabel = when (state.locationStatus) {
+            ExploreLocationStatus.LOCATION_DISABLED -> R.string.explore_button_location_settings
+            ExploreLocationStatus.PERMISSION_SETTINGS_REQUIRED -> R.string.explore_button_permission_settings
+            else -> null
+        }
+        binding.buttonLocation.contentDescription = getString(settingsLabel ?: R.string.explore_button_location)
+        binding.buttonLocationSettings.isVisible = settingsLabel != null
+        settingsLabel?.let(binding.buttonLocationSettings::setText)
         binding.placesProgress.visibility = if (state.isLoading) View.VISIBLE else View.INVISIBLE
         binding.buttonSearchArea.isEnabled = !state.isLoading
         binding.textPlacesStatus.text = when {
@@ -422,6 +521,27 @@ class ExploreMapFragment : Fragment() {
             ),
         )
     }
+
+    /** The panel shows either the selected place or the status texts. */
+    private fun renderSelectedPlace(state: ExploreUiState) {
+        val place = state.selectedPlace
+        binding.groupStatus.isVisible = place == null
+        binding.groupSelectedPlace.isVisible = place != null
+        if (place == null) return
+        binding.imageSelectedCover.loadCover(place.coverPhotoUrl, place.category)
+        binding.textSelectedName.text = place.name
+        binding.textSelectedCategory.setText(categoryLabelRes(place.category))
+        binding.textSelectedRating.text =
+            ratingText(requireContext(), place.averageRating, place.reviewCount, R.string.place_rating_format)
+        val distance = place.distanceMeters.takeIf { state.distancesAreFromUser }
+        binding.textSelectedDistance.isVisible = distance != null
+        binding.textSelectedDistance.text = distance?.let(::formatDistance)
+    }
+
+    /** "350 m" below one kilometer, "1,2 km" above. */
+    private fun formatDistance(meters: Int): String =
+        if (meters < 1000) getString(R.string.explore_distance_meters, meters)
+        else getString(R.string.explore_distance_kilometers, String.format(TURKISH, "%.1f", meters / 1000.0))
 
     /** Devices without a browser, including a plain AOSP emulator, can still display the map. */
     private fun openSettingsOrLink(intent: Intent) {
@@ -440,6 +560,7 @@ class ExploreMapFragment : Fragment() {
         // onDetach disposes the overlays; a recreated view must build them again.
         placeMarkers.clear()
         renderedPlaces = emptyList()
+        renderedSelectionId = null
         _binding = null
         super.onDestroyView()
     }

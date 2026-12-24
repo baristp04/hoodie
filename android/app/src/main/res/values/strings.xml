@@ -14,6 +14,11 @@
     <string name="title_add_place">Mekan Ekle</string>
     <string name="title_saved_places">Kaydedilenler</string>
 
+    <!-- Rating of a place, shared by the map panel, the detail screen and saved places.
+         %1$s is the average already formatted with a decimal comma (see DetailFormat.kt). -->
+    <string name="place_rating_none">Henüz puan yok</string>
+    <string name="place_rating_format">%1$s ★ · %2$d yorum</string>
+
     <!-- Place detail (Person C): details, photo, rating, reviews, review form and favorite button -->
     <string name="detail_loading">Mekan yükleniyor…</string>
     <string name="detail_button_retry">Tekrar dene</string>
@@ -23,8 +28,9 @@
     <string name="detail_error_unknown">Mekan yüklenemedi. Tekrar dene.</string>
     <string name="detail_offline_copy">Çevrimdışı kopya gösteriliyor. Yorumlar ve fotoğraflar yüklenemedi.</string>
     <string name="detail_photo_description">Mekan fotoğrafı</string>
-    <string name="detail_rating_none">Henüz puan yok</string>
-    <string name="detail_rating_format">%1$.1f ★ · %2$d yorum</string>
+    <string name="detail_rating_format">%1$s ★ (%2$d yorum)</string>
+    <string name="detail_separator" translatable="false">·</string>
+    <string name="detail_button_back">Geri</string>
     <string name="detail_created_by">Ekleyen: %1$s</string>
     <string name="detail_button_favorite_add">Favorilere ekle</string>
     <string name="detail_button_favorite_remove">Favorilerden çıkar</string>
@@ -36,6 +42,7 @@
     <string name="detail_review_form_title">Yorum yaz</string>
     <string name="detail_review_rating_description">Puanın</string>
     <string name="detail_review_hint">Yorumun (isteğe bağlı)</string>
+    <string name="detail_review_example">Bu mekan hakkında deneyimini paylaş…</string>
     <string name="detail_review_button_send">Gönder</string>
     <string name="detail_review_posted">Yorumun eklendi.</string>
     <string name="detail_review_error_rating">Önce 1–5 arası bir puan seç.</string>
@@ -53,8 +60,6 @@
     <string name="saved_sync_done">Liste güncellendi.</string>
     <string name="saved_pending">Eşitlenmeyi bekliyor</string>
     <string name="saved_cover_description">Mekan kapak fotoğrafı</string>
-    <string name="saved_rating_none">Henüz puan yok</string>
-    <string name="saved_rating_format">%1$.1f ★ · %2$d yorum</string>
 
     <!-- Auth (Person A): login / register screen -->
     <string name="auth_headline_login">Giriş yap</string>
@@ -64,6 +69,10 @@
     <string name="auth_hint_display_name">Görünen ad</string>
     <string name="auth_hint_email">E-posta</string>
     <string name="auth_hint_password">Parola</string>
+    <!-- Example texts shown inside the empty fields -->
+    <string name="auth_example_display_name">Elif Yılmaz</string>
+    <string name="auth_example_email">ornek@eposta.com</string>
+    <string name="auth_example_password" translatable="false">••••••••</string>
     <string name="auth_button_login">Giriş yap</string>
     <string name="auth_button_register">Kayıt ol</string>
     <string name="auth_toggle_to_register">Hesabın yok mu? Kayıt ol</string>
@@ -92,6 +101,7 @@
     <string name="explore_button_location">Konumumu bul</string>
     <string name="explore_button_search_area">Bu bölgede ara</string>
     <string name="explore_button_add_place">Mekan ekle</string>
+    <string name="explore_button_more">Diğer seçenekler</string>
     <string name="explore_button_location_settings">Konumu aç</string>
     <string name="explore_button_permission_settings">İzin ayarları</string>
     <string name="explore_location_permission_required">Yakınını keşfetmek için konum izni ver veya haritada bir bölge ara.</string>
@@ -108,6 +118,9 @@
         <item quantity="one">Aranan bölgenin 2 km çevresinde %1$d mekan bulundu.</item>
         <item quantity="other">Aranan bölgenin 2 km çevresinde %1$d mekan bulundu.</item>
     </plurals>
+    <!-- Distance from the user to the selected place -->
+    <string name="explore_distance_meters">%1$d m</string>
+    <string name="explore_distance_kilometers">%1$s km</string>
     <string name="explore_error_network">Sunucuya bağlanılamadı. Bölgeyi yeniden arayıp tekrar dene.</string>
     <string name="explore_error_server">Sunucuda bir hata oluştu. Tekrar dene.</string>
     <string name="explore_error_unknown">Mekanlar yüklenemedi. Tekrar dene.</string>
@@ -118,6 +131,10 @@
     <string name="add_hint_category">Kategori *</string>
     <string name="add_hint_description">Açıklama (isteğe bağlı)</string>
     <string name="add_hint_address">Adres (isteğe bağlı)</string>
+    <!-- Example texts shown inside the empty fields -->
+    <string name="add_example_name">Örn. Moda Sahaf Kafe</string>
+    <string name="add_example_address">Mahalle, sokak ve kapı numarası</string>
+    <string name="add_example_description">Mekan hakkında kısa bir not ekle…</string>
     <string name="add_category_cafe">Kafe</string>
     <string name="add_category_restaurant">Restoran</string>
     <string name="add_category_park">Park</string>

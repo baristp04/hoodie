@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Space between the screen edge and the content, for code that cannot use "16dp" -->
+    <dimen name="screen_margin">16dp</dimen>
+</resources>

@@ -38,9 +38,19 @@ data class ExploreUiState(
     val isPreciseLocation: Boolean = false,
     val locationStatus: ExploreLocationStatus = ExploreLocationStatus.PERMISSION_REQUIRED,
     val places: List<PlaceDto> = emptyList(),
+    /** Place whose pin was tapped; the panel below the map shows it. */
+    val selectedPlaceId: Long? = null,
     val isLoading: Boolean = false,
     @StringRes val placesError: Int? = null,
-)
+) {
+    val selectedPlace: PlaceDto? get() = places.firstOrNull { it.id == selectedPlaceId }
+
+    /**
+     * The server measures distances from the search center. They are the user's distance only
+     * if the search was made around the user, not after "search this area" somewhere else.
+     */
+    val distancesAreFromUser: Boolean get() = userLocation != null && searchCenter == userLocation
+}
 
 /**
  * Loads the nearby-place list through the shared repository. Only the fragment deals
@@ -65,12 +75,17 @@ class ExploreMapViewModel(
         // A new area supersedes an older request, including one initiated before a
         // location fix arrived. Cancellation prevents stale results replacing newer ones.
         nearbyJob?.cancel()
-        _state.update { it.copy(searchCenter = center, places = emptyList(), isLoading = true, placesError = null) }
+        _state.update { it.copy(searchCenter = center, places = emptyList(), selectedPlaceId = null, isLoading = true, placesError = null) }
         nearbyJob = viewModelScope.launch {
             repository.nearby(center.latitude, center.longitude)
                 .onSuccess { places -> _state.update { it.copy(places = places, isLoading = false) } }
                 .onFailure { error -> _state.update { it.copy(isLoading = false, placesError = messageFor(error)) } }
         }
+    }
+
+    /** Show a place in the panel, or the status texts again with null. */
+    fun selectPlace(placeId: Long?) {
+        _state.update { it.copy(selectedPlaceId = placeId) }
     }
 
     /** Update the permission status and discard any previously obtained device location. */
