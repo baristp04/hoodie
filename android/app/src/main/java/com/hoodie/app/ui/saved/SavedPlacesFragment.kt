@@ -20,6 +20,7 @@ import com.google.android.material.divider.MaterialDividerItemDecoration
 import com.google.android.material.snackbar.Snackbar
 import com.hoodie.app.R
 import com.hoodie.app.databinding.FragmentSavedPlacesBinding
+import com.hoodie.app.util.limitContentWidth
 import kotlinx.coroutines.launch
 
 /**
@@ -46,6 +47,7 @@ class SavedPlacesFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding.recycler.limitContentWidth()
 
         val adapter = SavedPlacesAdapter { placeId ->
             // The detail screen reads the id from the "placeId" argument.

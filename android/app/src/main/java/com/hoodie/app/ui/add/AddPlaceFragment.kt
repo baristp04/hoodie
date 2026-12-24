@@ -32,6 +32,7 @@ import com.hoodie.app.databinding.FragmentAddPlaceBinding
 import com.hoodie.app.ui.explore.ExploreCoordinates
 import com.hoodie.app.ui.map.configureHoodieMap
 import com.hoodie.app.ui.map.prepareMapCache
+import com.hoodie.app.util.limitContentWidth
 import com.hoodie.app.util.showError
 import kotlinx.coroutines.launch
 import org.osmdroid.events.MapEventsReceiver
@@ -77,6 +78,8 @@ class AddPlaceFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding.addColumn.limitContentWidth()
+        binding.addFooter.limitContentWidth()
         configureLocationMap(savedInstanceState)
         // One chip per category, in the order of the enum. The ChipGroup allows one selection.
         categoryChips = AddPlaceCategory.entries.associateWith { category ->
@@ -318,7 +321,9 @@ class AddPlaceFragment : Fragment() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        _binding?.locationMap?.let { map ->
+        // Before its first layout the map reports the center 0, 0. Nothing is saved then, and
+        // the recreated map opens at the chosen location, which the ViewModel keeps.
+        _binding?.locationMap?.takeIf { it.isLayoutOccurred }?.let { map ->
             outState.putDouble(MAP_LATITUDE, map.mapCenter.latitude)
             outState.putDouble(MAP_LONGITUDE, map.mapCenter.longitude)
             outState.putDouble(MAP_ZOOM, map.zoomLevelDouble)

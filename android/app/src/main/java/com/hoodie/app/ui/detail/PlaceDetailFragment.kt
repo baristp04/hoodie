@@ -20,6 +20,7 @@ import com.google.android.material.snackbar.Snackbar
 import com.hoodie.app.R
 import com.hoodie.app.data.repo.FavoriteOutcome
 import com.hoodie.app.databinding.FragmentPlaceDetailBinding
+import com.hoodie.app.util.limitContentWidth
 import kotlinx.coroutines.launch
 
 /**
@@ -50,6 +51,7 @@ class PlaceDetailFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding.detailColumn.limitContentWidth()
 
         binding.recycler.layoutManager = LinearLayoutManager(requireContext())
         binding.recycler.adapter = reviewAdapter

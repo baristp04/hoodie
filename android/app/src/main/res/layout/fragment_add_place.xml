@@ -18,6 +18,7 @@
         android:layout_weight="1">
 
         <LinearLayout
+            android:id="@+id/add_column"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
@@ -306,6 +307,7 @@
 
     <!-- Fixed footer: progress and result of saving, and the main button -->
     <LinearLayout
+        android:id="@+id/add_footer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"

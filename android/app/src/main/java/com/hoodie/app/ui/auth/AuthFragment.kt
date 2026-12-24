@@ -15,6 +15,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.hoodie.app.R
 import com.hoodie.app.databinding.FragmentAuthBinding
+import com.hoodie.app.util.limitContentWidth
 import com.hoodie.app.util.showError
 import kotlinx.coroutines.launch
 
@@ -48,6 +49,7 @@ class AuthFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding.authColumn.limitContentWidth()
 
         binding.buttonSubmit.setOnClickListener { submit() }
         binding.buttonToggleMode.setOnClickListener { viewModel.toggleMode() }

@@ -18,6 +18,7 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.PopupMenu
@@ -25,6 +26,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.net.toUri
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -44,6 +46,8 @@ import com.hoodie.app.ui.detail.loadCover
 import com.hoodie.app.ui.detail.ratingText
 import com.hoodie.app.ui.map.configureHoodieMap
 import com.hoodie.app.ui.map.prepareMapCache
+import com.hoodie.app.util.isWidthCramped
+import com.hoodie.app.util.limitContentWidth
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -113,6 +117,8 @@ class ExploreMapFragment : Fragment() {
         val zoom = savedInstanceState?.getDouble(MAP_ZOOM, previousCamera.zoom) ?: previousCamera.zoom
         map.controller.setZoom(zoom)
         map.controller.setCenter(GeoPoint(latitude, longitude))
+        lastCamera = MapCamera(latitude, longitude, zoom)
+        adaptToScreenSize()
 
         // A tap on the map beside the pins closes the selected place. The overlay is added
         // first, so pins (drawn later) get the tap before it.
@@ -223,11 +229,37 @@ class ExploreMapFragment : Fragment() {
         super.onSaveInstanceState(outState)
     }
 
-    /** Capture camera values before the MapView detaches or the Activity saves state. */
+    /**
+     * Capture camera values before the MapView detaches or the Activity saves state.
+     *
+     * osmdroid applies setCenter only at the map's first layout and reports the center 0, 0
+     * until then. If the view is destroyed that early (several configuration changes in a
+     * row), the camera set in onViewCreated is kept; otherwise the map would reopen in the
+     * ocean and "Mekan ekle" would suggest that point.
+     */
     private fun rememberMapCamera() {
-        _binding?.mapView?.let { map ->
+        _binding?.mapView?.takeIf { it.isLayoutOccurred }?.let { map ->
             val center = map.mapCenter
             lastCamera = MapCamera(center.latitude, center.longitude, map.zoomLevelDouble)
+        }
+    }
+
+    /** Centers the panel on wide screens and makes room for large text on narrow ones. */
+    private fun adaptToScreenSize() {
+        binding.groupStatus.limitContentWidth()
+        binding.groupSelectedPlace.limitContentWidth()
+        if (requireContext().isWidthCramped()) {
+            // Beside the wide add button the attribution would be broken in the middle of its
+            // words. Stacked, it uses the free space beside the small location button: the
+            // negative margin lets the buttons start at the height of that button.
+            val locationButton = binding.buttonLocation.layoutParams
+            binding.mapBottomRow.orientation = LinearLayout.VERTICAL
+            binding.mapAttributionGroup.updateLayoutParams<LinearLayout.LayoutParams> {
+                width = ViewGroup.LayoutParams.MATCH_PARENT
+                weight = 0f
+                marginEnd += locationButton.width
+                bottomMargin = -locationButton.height
+            }
         }
     }
 

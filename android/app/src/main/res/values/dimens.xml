@@ -2,4 +2,8 @@
 <resources>
     <!-- Space between the screen edge and the content, for code that cannot use "16dp" -->
     <dimen name="screen_margin">16dp</dimen>
+    <!-- Cover photo of the detail screen; values-land and values-sw600dp have other heights -->
+    <dimen name="detail_cover_height">240dp</dimen>
+    <!-- Space before "Bu bölgede ara" on the map; 48dp from a width of 360dp (values-w360dp) -->
+    <dimen name="explore_search_start_space">0dp</dimen>
 </resources>

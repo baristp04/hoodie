@@ -21,6 +21,7 @@ import androidx.navigation.ui.setupActionBarWithNavController
 import com.hoodie.app.data.repo.AuthRepository
 import com.hoodie.app.databinding.ActivityMainBinding
 import com.hoodie.app.util.TokenStore
+import com.hoodie.app.util.isWidthCramped
 import kotlinx.coroutines.launch
 
 /**
@@ -68,6 +69,10 @@ class MainActivity : AppCompatActivity() {
 
         // Use the toolbar as the ActionBar; its title comes from the label in nav_graph.xml.
         setSupportActionBar(binding.toolbar)
+        // With a large font on a narrow phone "Kaydedilenler" only fits in a smaller size.
+        if (isWidthCramped()) {
+            binding.toolbar.setTitleTextAppearance(this, R.style.TextAppearance_Hoodie_BodyLarge_Medium)
+        }
         val navHost = supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment
         navController = navHost.navController
 

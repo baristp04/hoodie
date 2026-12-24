@@ -58,6 +58,9 @@ contain dark versions, which the app does not implement (see the first point).
   sizes from `?attr/textAppearance...`; both are defined in `themes.xml` and `styles.xml`.
 - Form fields have a label above them: a `Widget.Hoodie.FieldLabel` TextView followed by a
   `Widget.Hoodie.TextInputLayout`. Buttons get the right shape without naming a style.
+- Screens have to work from 320dp wide phones up to tablets, in both orientations and with a large
+  font. Call `limitContentWidth()` (`util/ScreenWidth.kt`) on a form or text column, so it stays
+  at most 600dp wide. Sizes that differ per screen are in the `values-*` folders.
 - Ratings, dates and cover photos are shown with the helpers in `ui/detail/DetailFormat.kt`
   (`ratingText`, `formatServerDate`, `loadCover`).
 - The font is Figtree (SIL Open Font License, `assets/licenses/`); the icons are Material Symbols

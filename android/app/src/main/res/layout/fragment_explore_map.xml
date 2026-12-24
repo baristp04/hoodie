@@ -26,7 +26,8 @@
             android:contentDescription="@string/explore_map_description" />
 
         <!-- One row, so the search button can never overlap the round ones on a narrow screen.
-             The 48dp start padding balances them and keeps it close to the middle. -->
+             The start padding balances them and keeps it close to the middle; the smallest
+             phones do without it, so the text fits. -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -43,7 +44,7 @@
                 android:layout_weight="1"
                 android:clipChildren="false"
                 android:clipToPadding="false"
-                android:paddingStart="48dp"
+                android:paddingStart="@dimen/explore_search_start_space"
                 android:paddingEnd="0dp">
 
                 <com.google.android.material.button.MaterialButton
@@ -71,8 +72,10 @@
         </LinearLayout>
 
         <!-- One row, so on a narrow screen the attribution wraps instead of running under the
-             buttons. The bottom padding is 16dp plus the 12dp that the panel overlaps. -->
+             buttons. With a large font the fragment moves it up beside the location button.
+             The bottom padding is 16dp plus the 12dp that the panel overlaps. -->
         <LinearLayout
+            android:id="@+id/map_bottom_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
@@ -86,6 +89,7 @@
             android:paddingBottom="28dp">
 
             <FrameLayout
+                android:id="@+id/map_attribution_group"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
@@ -107,13 +111,17 @@
                     android:textAppearance="?attr/textAppearanceBodySmall" />
             </FrameLayout>
 
+            <!-- The style sets the orientation; it differs in landscape -->
             <LinearLayout
+                style="@style/Widget.Hoodie.MapButtonGroup"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_gravity="end"
                 android:clipChildren="false"
                 android:clipToPadding="false"
-                android:gravity="end"
-                android:orientation="vertical">
+                android:divider="@drawable/space_8dp"
+                android:gravity="end|bottom"
+                android:showDividers="middle">
 
                 <ImageButton
                     android:id="@+id/button_location"
@@ -127,7 +135,6 @@
                     style="@style/Widget.Hoodie.Button.Floating"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
                     android:text="@string/explore_button_add_place"
                     app:icon="@drawable/ic_add" />
             </LinearLayout>
