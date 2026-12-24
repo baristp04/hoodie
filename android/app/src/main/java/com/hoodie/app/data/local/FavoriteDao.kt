@@ -45,44 +45,35 @@ interface FavoriteDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(places: List<FavoritePlaceEntity>)
 
-    @Query("DELETE FROM favorite_places WHERE ownerId = :owner AND id = :id")
-    suspend fun delete(owner: Long, id: Long)
+    /**
+     * Deletes a row, but only while it is still in [syncState].
+     *
+     * Called when the server has answered. The user may have tapped the heart again while the
+     * request was running; the row then has a newer state that still has to be sent.
+     */
+    @Query("DELETE FROM favorite_places WHERE ownerId = :owner AND id = :id AND syncState = :syncState")
+    suspend fun deleteIfState(owner: Long, id: Long, syncState: Int)
 
-    /** Marks a row as known by the server, after a successful POST. */
-    @Query("UPDATE favorite_places SET syncState = 0 WHERE ownerId = :owner AND id = :id")
-    suspend fun markSynced(owner: Long, id: Long)
+    /**
+     * Marks an added row as known by the server, after a successful POST. Only a row that still
+     * waits to be added (syncState = 1) changes, for the same reason as in [deleteIfState].
+     */
+    @Query("UPDATE favorite_places SET syncState = 0 WHERE ownerId = :owner AND id = :id AND syncState = 1")
+    suspend fun markAdded(owner: Long, id: Long)
 
     /** Deletes the synced rows of [owner] before a fresh server list is stored. */
     @Query("DELETE FROM favorite_places WHERE ownerId = :owner AND syncState = 0")
     suspend fun deleteSynced(owner: Long)
 
     /**
-     * Deletes the rows of every user except [owner]. Runs at login, so rows left behind by
-     * an earlier user (for example a sync that was still running at logout) are removed.
-     */
-    @Query("DELETE FROM favorite_places WHERE ownerId != :owner")
-    suspend fun deleteOthers(owner: Long)
-
-    /** Empties the table (used when the user logs out). */
-    @Query("DELETE FROM favorite_places")
-    suspend fun clear()
-
-    /**
      * Replaces the synced rows of [owner] with the fresh list from GET /favorites. Rows with
      * an unsent local change are kept as they are. One transaction, so the screen never sees
      * a half-updated table.
      */
-        @Transaction
+    @Transaction
     suspend fun replaceSynced(owner: Long, fromServer: List<FavoritePlaceEntity>) {
         val pendingIds = getPending(owner).map { it.id }.toSet()
         deleteSynced(owner)
         upsertAll(fromServer.filter { it.id !in pendingIds })
     }
-
-    /**
-     * Logout: removes the rows of [owner] that the server already has. Rows with an unsent
-     * change are kept, so they are sent when the same user logs in again.
-     */
-    @Query("DELETE FROM favorite_places WHERE ownerId = :owner AND syncState = 0")
-    suspend fun deleteAllSynced(owner: Long)
 }

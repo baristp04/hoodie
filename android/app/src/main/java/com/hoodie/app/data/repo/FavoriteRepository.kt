@@ -43,6 +43,9 @@ enum class FavoriteOutcome {
  * Local first: a change is written to Room at once, marked pending, and then sent. Screens only
  * read from Room. Every row belongs to one user ([FavoritePlaceEntity.ownerId]); the current
  * user is read from the token, and rows of other users are never sent or shown.
+ *
+ * Logging out deletes nothing: the rows are hidden from the next user, and a change that was not
+ * sent yet is sent when its own user logs in again.
  */
 class FavoriteRepository(
     private val dao: FavoriteDao,
@@ -111,9 +114,9 @@ class FavoriteRepository(
     }
 
     /**
-     * Sends the pending changes of the signed-in user, then replaces his synced rows with
-     * GET /favorites. Fails (without touching the saved list) when there is no token or no
-     * connection.
+     * Sends the pending changes of the signed-in user, then replaces the synced rows of that
+     * user with GET /favorites. Fails (without touching the saved list) when there is no token
+     * or no connection, or when the user logs out before it is finished.
      */
     suspend fun sync(): Result<Unit> = lock.withLock {
         val owner = currentUserId()
@@ -123,8 +126,14 @@ class FavoriteRepository(
         // 1) Push local changes first, so the list pulled next already contains them.
         dao.getPending(owner).forEach { push(it) }
 
-        // 2) Pull the server's list. Rows with an unsent change are kept as they are.
-        apiCall { api.getFavorites() }.map { places ->
+        // 2) Pull the server's list. The request carries the token that is stored now, so the
+        //    list is only this user's if the same user is signed in before and after it.
+        if (currentUserId() != owner) return@withLock userChanged()
+        val response = apiCall { api.getFavorites() }
+        if (currentUserId() != owner) return@withLock userChanged()
+
+        // 3) Store it. Rows with an unsent change are kept as they are.
+        response.map { places ->
             // The server list is newest first; a slightly smaller savedAt per row keeps that order.
             val base = System.currentTimeMillis()
             dao.replaceSynced(
@@ -134,39 +143,39 @@ class FavoriteRepository(
         }
     }
 
-    /** Deletes the local rows, e.g. at logout. */
-    /** Logout: removes the synced rows of the signed-in user. Unsent changes stay. */
-    suspend fun clearLocal() {
-        val owner = currentUserId()
-        if (owner != 0L) dao.deleteAllSynced(owner)
-    }
-
-    /** Removes the rows of users other than the signed-in one. Called at login. */
-    private suspend fun dropOtherUsers() {
-        val owner = currentUserId()
-        if (owner != 0L) dao.deleteOthers(owner)
-    }
+    /** Result of a sync that stopped because its user is no longer signed in. */
+    private fun userChanged(): Result<Unit> =
+        Result.failure(IllegalStateException("The user changed during the sync"))
 
     /**
      * Sends one pending change. Returns true when the row no longer needs sending.
      *  - 2xx: the server has it; the row becomes synced (add) or is deleted (remove).
      *  - 404 on add: the place was deleted on the server, so the favorite cannot exist; drop it.
      *  - anything else (no connection, 401, 5xx): the row stays pending for the next sync.
+     *
+     * The user can tap again while the request runs. The row is therefore only changed if it is
+     * still in the state that was sent; a newer state stays pending and is sent by the call of
+     * setFavorite that stored it, which waits for the lock.
      */
-    private suspend fun push(row: FavoritePlaceEntity): Boolean = when (row.syncState) {
-        FavoritePlaceEntity.SYNC_PENDING_ADD -> {
-            val code = statusOf { api.addFavorite(FavoriteRequest(row.id)) }
-            when {
-                code.isSuccess() -> { dao.markSynced(row.ownerId, row.id); true }
-                code == 404 -> { dao.delete(row.ownerId, row.id); true }
-                else -> false
+    private suspend fun push(row: FavoritePlaceEntity): Boolean {
+        // The request would carry the token of whoever is signed in now, so a change must not be
+        // sent after its user has logged out.
+        if (currentUserId() != row.ownerId) return false
+        return when (row.syncState) {
+            FavoritePlaceEntity.SYNC_PENDING_ADD -> {
+                val code = statusOf { api.addFavorite(FavoriteRequest(row.id)) }
+                when {
+                    code.isSuccess() -> { dao.markAdded(row.ownerId, row.id); true }
+                    code == 404 -> { dao.deleteIfState(row.ownerId, row.id, row.syncState); true }
+                    else -> false
+                }
             }
+            FavoritePlaceEntity.SYNC_PENDING_REMOVE -> {
+                val code = statusOf { api.removeFavorite(row.id) }
+                if (code.isSuccess()) { dao.deleteIfState(row.ownerId, row.id, row.syncState); true } else false
+            }
+            else -> true
         }
-        FavoritePlaceEntity.SYNC_PENDING_REMOVE -> {
-            val code = statusOf { api.removeFavorite(row.id) }
-            if (code.isSuccess()) { dao.delete(row.ownerId, row.id); true } else false
-        }
-        else -> true
     }
 
     /** Runs a call that returns Response<Unit> and gives its HTTP status, or null without a connection. */
@@ -210,8 +219,7 @@ class FavoriteRepository(
 
         /**
          * Starts the automatic synchronization (called once from HoodieApp):
-         *  - when a user logs in: drop other users' rows, then sync;
-         *  - when the user logs out: wipe the local table;
+         *  - when a user is signed in (at the start of the app or after a login): sync;
          *  - when the network is validated again: sync, so offline changes reach the server.
          */
         fun startBackgroundSync(context: Context) {
@@ -219,12 +227,7 @@ class FavoriteRepository(
 
             scope.launch {
                 TokenStore.isLoggedIn.collect { loggedIn ->
-                    if (loggedIn) {
-                        instance.dropOtherUsers()
-                        instance.sync()
-                    } else {
-                        instance.clearLocal()
-                    }
+                    if (loggedIn) instance.sync()
                 }
             }
 
