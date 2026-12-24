@@ -1,22 +1,23 @@
 package com.hoodie.app.data.local
 
 import androidx.room.Entity
-import androidx.room.PrimaryKey
 import com.hoodie.app.data.remote.dto.PlaceDto
 
 /**
  * Local copy of a favorite place, so the saved places screen also works offline.
- * Room builds the "favorite_places" table from this class. Owner: Person C.
+ * Owner: Person C.
  *
- * The primary key is the same as the backend place id (places.id).
+ * The primary key is (ownerId, id): the same place can be stored once per user, so one
+ * user's rows are never overwritten by another user's, and never shown to them.
  *
  * [syncState] tells whether the server already knows about the user's last action on this
- * place (see the SYNC_* constants below). This is what makes offline use possible: a change
- * made without a connection is stored here first and sent to the server later.
+ * place (see the SYNC_* constants below).
  */
-@Entity(tableName = "favorite_places")
+@Entity(tableName = "favorite_places", primaryKeys = ["ownerId", "id"])
 data class FavoritePlaceEntity(
-    @PrimaryKey val id: Long,
+    val id: Long,
+    /** The user this row belongs to (the "userId" claim of the token). */
+    val ownerId: Long = 0L,
     val name: String,
     val category: String,
     val latitude: Double,
@@ -45,9 +46,14 @@ data class FavoritePlaceEntity(
     }
 }
 
-/** Converts a PlaceDto (from GET /favorites) to a row that is in sync with the server. */
-fun PlaceDto.toEntity(savedAt: Long, syncState: Int = FavoritePlaceEntity.SYNC_SYNCED) = FavoritePlaceEntity(
+/** Converts a PlaceDto (from GET /favorites) to a row for [ownerId]. */
+fun PlaceDto.toEntity(
+    savedAt: Long,
+    ownerId: Long = 0L,
+    syncState: Int = FavoritePlaceEntity.SYNC_SYNCED,
+) = FavoritePlaceEntity(
     id = id,
+    ownerId = ownerId,
     name = name,
     category = category,
     latitude = latitude,

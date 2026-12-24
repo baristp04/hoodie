@@ -24,7 +24,7 @@ class HoodieApp : Application() {
         TokenStore.init(this)
 
         // Person C: open the local favorites database and start keeping it in step with the
-        // server (sync after login and when the network returns, wipe on logout).
+        // server (sync after login and when the network returns).
         // Must run after TokenStore.init, because the sync reads the stored token.
         FavoriteRepository.init(this)
         FavoriteRepository.startBackgroundSync(this)
