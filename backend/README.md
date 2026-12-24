@@ -23,7 +23,7 @@ backend/
       │  └─ Routing.kt         Collects all routes; /health lives here
       ├─ routes/             One route file per feature (fun Route.xxxRoutes())
       │  ├─ AuthRoutes.kt      /auth/register, /auth/login, /auth/me
-      │  ├─ PlaceRoutes.kt     /places, /places/{id}, /places/{id}/photos
+      │  ├─ PlaceRoutes.kt     /places, /places/mine, /places/{id}, /places/{id}/photos
       │  ├─ PlaceDetailQueries.kt  Database reads shared by the detail, review and favorite routes
       │  ├─ ReviewRoutes.kt    /places/{id}/reviews
       │  └─ FavoriteRoutes.kt  /favorites, /favorites/{placeId}
@@ -32,7 +32,8 @@ backend/
       │  └─ Seed.kt            Sample data for development
       └─ models/             Request/response models (@Serializable), one file per feature
          ├─ AuthDto.kt         Register, login, user
-         ├─ PlaceDto.kt        Place list, creating a place, photos
+         ├─ PlaceDto.kt        Place list, creating and changing a place, photos
+         ├─ PlaceSchedule.kt   Opening hours and event dates: validation
          ├─ ReviewDto.kt       Place detail, reviews
          ├─ FavoriteDto.kt     Adding a favorite
          └─ ErrorResponse.kt   Error body: {"error": "..."}
@@ -85,12 +86,12 @@ so test data does not mix. Put that branch's connection string into your own `ba
 
 At startup the server:
 
-1. creates the tables from `db/Tables.kt` that do not exist yet (existing tables are not changed;
-   if a column is added to `Tables.kt` later, add it to the database by hand or recreate the branch);
+1. creates the tables from `db/Tables.kt` that do not exist yet, and adds the columns listed in
+   `addNewColumns()` to an existing `places` table (add a column there when you add one later);
 2. inserts the sample data from `db/Seed.kt` that is missing. This is idempotent: restarting the
-   server never creates duplicates.
+   server never creates duplicates. Sample events that are over get a new date in the future.
 
-Sample data: 2 users, 6 places around Kadıköy (one per category), 5 reviews and 2 favorites.
+Sample data: 2 users, 8 places and 4 events around Kadıköy (every category), 8 reviews and 3 favorites.
 **Place `1`** ("Moda Kahve") always exists and has two reviews, so the detail screen can be tested
 with `placeId = 1`.
 

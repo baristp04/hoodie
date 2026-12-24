@@ -22,7 +22,8 @@ If an endpoint has to change, update this document first and tell the team, then
 | Missing values | An optional field without a value is not left out; it is sent as `null`. |
 | Unknown fields | Both sides ignore fields they do not know (`ignoreUnknownKeys = true`). |
 | Photo URLs | Relative paths: `"/uploads/3f2a9c.jpg"`. Android joins them with `API_BASE_URL`. |
-| Categories | `cafe`, `restaurant`, `park`, `museum`, `school`, `other`. Any other value returns `400`. |
+| Categories | Places: `cafe`, `workspace`, `restaurant`, `park`, `museum`, `school`, `other`. Events: `concert`, `exhibition`. Any other value returns `400`. |
+| Opening hours | Local time as `"HH:mm"`, the same every day: `"08:00"`. |
 
 ## Errors
 
@@ -39,6 +40,7 @@ it picks a Turkish message from `strings.xml` based on the status code.
 |------|------|
 | `400 Bad Request` | The body cannot be read, a required field is missing, or a value is invalid (e.g. rating outside 1–5, unknown category) |
 | `401 Unauthorized` | A 🔒 endpoint was called without a token, or the token is invalid or expired; wrong e-mail or password at login |
+| `403 Forbidden` | The place belongs to another user, so it cannot be changed or deleted |
 | `404 Not Found` | The requested place does not exist (for `GET /auth/me`: the token's user no longer exists) |
 | `409 Conflict` | The e-mail is already registered |
 | `500 Internal Server Error` | Unexpected server error (`{"error": "Internal server error"}`) |
@@ -116,7 +118,11 @@ Model used in lists, **PlaceDto**:
   "averageRating": 4.5,
   "reviewCount": 2,
   "coverPhotoUrl": "/uploads/3f2a9c.jpg",
-  "distanceMeters": 320
+  "distanceMeters": 320,
+  "opensAt": "08:00",
+  "closesAt": "23:00",
+  "startsAt": null,
+  "endsAt": null
 }
 ```
 
@@ -126,7 +132,22 @@ Model used in lists, **PlaceDto**:
 | `averageRating` | decimal or `null` | `null` when the place has no reviews. Rounded to one decimal place. |
 | `reviewCount` | integer | |
 | `coverPhotoUrl` | text or `null` | The place's first uploaded photo; `null` when it has no photos. |
-| `distanceMeters` | integer or `null` | Distance from the requested location, rounded to meters. `null` in lists without a location (favorites). |
+| `distanceMeters` | integer or `null` | Distance from the requested location, rounded to meters. `null` in lists without a location (favorites, own places). |
+| `opensAt`, `closesAt` | `"HH:mm"` or `null` | Opening hours, see below. |
+| `startsAt`, `endsAt` | timestamp or `null` | Start and end of an event, see below. |
+
+### Opening hours and event dates
+
+A category is either a place or an event, and each kind has its own pair of fields. The fields
+of the other kind must be `null`; sending them returns `400`.
+
+- **Places** may have opening hours: both `opensAt` and `closesAt`, or neither. A closing time
+  before the opening time belongs to the next day (`11:00`–`01:00`). Equal times mean that the
+  place is always open.
+- **Events** (`concert`, `exhibition`) must have `startsAt`; `endsAt` is optional and must be later.
+  An event is over after `endsAt`, or 12 hours after `startsAt` when it has no end. Events that
+  are over are left out of `GET /places`, but still returned everywhere else (details, favorites,
+  own places).
 
 ### GET /places?lat&lon&radius&category&q
 Returns the places around the given location, nearest first.
@@ -144,6 +165,13 @@ Response `200 OK`: array of `PlaceDto`, at most 100 items. An empty array `[]` w
 
 Errors: `400` missing or invalid parameter.
 
+### GET /places/mine 🔒
+The places and events the signed-in user has added, newest first.
+
+Response `200 OK`: array of `PlaceDto` with `distanceMeters` `null`. An empty array `[]` when there are none.
+
+Errors: `401`.
+
 ### GET /places/{id}
 Details of one place. Model **PlaceDetailDto**:
 
@@ -156,6 +184,10 @@ Details of one place. Model **PlaceDetailDto**:
   "latitude": 40.9862,
   "longitude": 29.0253,
   "address": "Moda Cd. 12, Kadıköy",
+  "opensAt": "08:00",
+  "closesAt": "23:00",
+  "startsAt": null,
+  "endsAt": null,
   "createdBy": { "id": 1, "displayName": "Ali" },
   "createdAt": "2026-12-10T14:22:05Z",
   "averageRating": 4.5,
@@ -193,17 +225,39 @@ Request:
   "category": "cafe",
   "latitude": 40.9862,
   "longitude": 29.0253,
-  "address": "Moda Cd. 12, Kadıköy"
+  "address": "Moda Cd. 12, Kadıköy",
+  "opensAt": "08:00",
+  "closesAt": "23:00",
+  "startsAt": null,
+  "endsAt": null
 }
 ```
 
 - `name`: 1–200 characters. `address`: at most 300 characters.
 - `description` and `address` are optional (may be `null`).
+- `opensAt`, `closesAt`, `startsAt`, `endsAt`: see "Opening hours and event dates".
 
 Response `201 Created`: the new place's PlaceDetailDto (`photos` and `reviews` are empty arrays,
 `averageRating` is `null`). Photos are uploaded afterwards, using the returned `id`.
 
 Errors: `400` missing or invalid field · `401`.
+
+### PUT /places/{id} 🔒
+Changes a place. Only the user who added it may do this. The request is the same as for
+`POST /places` and replaces all of its fields: a field that is left out or `null` is cleared.
+Photos and reviews are not affected.
+
+Response `200 OK`: the changed place's PlaceDetailDto.
+
+Errors: `400` missing or invalid field · `401` · `403` added by another user · `404` place not found.
+
+### DELETE /places/{id} 🔒
+Deletes a place with its photos and reviews, and removes it from everyone's favorites. Only the
+user who added it may do this.
+
+Response `204 No Content`.
+
+Errors: `400` `id` is not a number · `401` · `403` added by another user · `404` place not found.
 
 ### POST /places/{id}/photos 🔒
 Uploads one photo for a place. The body is `multipart/form-data`; the file is sent in a part

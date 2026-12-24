@@ -5,6 +5,7 @@ import com.hoodie.db.Photos
 import com.hoodie.db.Places
 import com.hoodie.db.Reviews
 import com.hoodie.db.Users
+import com.hoodie.db.addNewColumns
 import com.hoodie.db.seedDatabase
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -60,9 +61,10 @@ fun Application.configureDatabase() {
     // Create the tables (and their indexes) that do not exist yet. Tables that already exist
     // are left untouched, so this is safe on a database whose schema was created with SQL.
     // It does not alter existing tables: a column added to Tables.kt later must also be added
-    // to the database by hand (or the Neon branch recreated).
+    // to addNewColumns().
     transaction {
         SchemaUtils.create(Users, Places, Photos, Reviews, Favorites)
+        addNewColumns()
     }
 
     // Insert the sample data that is missing (idempotent, see db/Seed.kt).

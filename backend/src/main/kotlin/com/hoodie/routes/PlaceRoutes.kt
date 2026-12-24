@@ -4,11 +4,14 @@ import com.hoodie.db.Photos
 import com.hoodie.db.Places
 import com.hoodie.db.Reviews
 import com.hoodie.db.Users
-import com.hoodie.models.AuthorDto
-import com.hoodie.models.CreatePlaceRequest
+import com.hoodie.models.EVENT_CATEGORIES
 import com.hoodie.models.PhotoDto
 import com.hoodie.models.PlaceDetailDto
 import com.hoodie.models.PlaceDto
+import com.hoodie.models.PlaceRequest
+import com.hoodie.models.PlaceSchedule
+import com.hoodie.models.isEventOver
+import com.hoodie.models.validSchedule
 import com.hoodie.plugins.ApiException
 import com.hoodie.plugins.JWT_AUTH
 import com.hoodie.plugins.dbQuery
@@ -24,8 +27,10 @@ import io.ktor.server.request.receive
 import io.ktor.server.request.receiveMultipart
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
+import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.Dispatchers
@@ -41,19 +46,22 @@ import org.jetbrains.exposed.v1.core.count
 import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.core.stringLiteral
 import org.jetbrains.exposed.v1.javatime.CurrentTimestamp
 import org.jetbrains.exposed.v1.javatime.JavaInstantColumnType
-import org.jetbrains.exposed.v1.javatime.JavaOffsetDateTimeColumnType
 import org.jetbrains.exposed.v1.jdbc.andWhere
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.update
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
+import java.time.Instant
 import java.util.UUID
 import javax.imageio.ImageIO
 import javax.imageio.stream.MemoryCacheImageInputStream
@@ -70,7 +78,8 @@ private const val EARTH_RADIUS_METERS = 6_371_000.0
 private const val MAX_PLACE_NAME_LENGTH = 200
 private const val MAX_PLACE_ADDRESS_LENGTH = 300
 private const val MAX_PHOTO_BYTES = 5 * 1024 * 1024
-private val PLACE_CATEGORIES = setOf("cafe", "restaurant", "park", "museum", "school", "other")
+private val PLACE_CATEGORIES =
+    setOf("cafe", "workspace", "restaurant", "park", "museum", "school", "other") + EVENT_CATEGORIES
 private val utcNow = CustomFunction("timezone", JavaInstantColumnType(), stringLiteral("UTC"), CurrentTimestamp)
 
 /** Place routes, following docs/API.md, section "Places". */
@@ -86,26 +95,51 @@ fun Route.placeRoutes() {
         // Place details with photos, rating and reviews (Person C). Public, no token needed.
         // The queries live in PlaceDetailQueries.kt.
         get("/{id}") {
-            val id = call.parameters["id"]?.toLongOrNull()
-                ?: throw ApiException(HttpStatusCode.BadRequest, "Invalid place ID")
+            val id = call.placeId()
             val detail = dbQuery { loadPlaceDetail(id) }
                 ?: throw ApiException(HttpStatusCode.NotFound, "Place not found")
             call.respond(detail)
         }
 
-        // Only the verified token's user ID can become the creator of a place.
+        // Only the verified token's user ID can become the creator of a place, and only the
+        // creator can change or delete it.
         authenticate(JWT_AUTH) {
             post {
-                val request = call.receive<CreatePlaceRequest>()
+                val request = call.receive<PlaceRequest>()
                 val name = validatePlaceRequest(request)
-                val created = createPlace(request, name, call.userId())
+                val created = createPlace(request, name, request.validSchedule(), call.userId())
                 call.respond(HttpStatusCode.Created, created)
+            }
+
+            // Ktor prefers this fixed path over the public "/{id}" route above.
+            get("/mine") {
+                val userId = call.userId()
+                call.respond(dbQuery { loadOwnPlaces(userId) })
+            }
+
+            // Replaces all fields of an own place; its photos and reviews stay.
+            put("/{id}") {
+                val placeId = call.placeId()
+                val userId = call.userId()
+                val request = call.receive<PlaceRequest>()
+                val name = validatePlaceRequest(request)
+                val schedule = request.validSchedule()
+                val updated = dbQuery {
+                    requireOwnPlace(placeId, userId)
+                    Places.update({ Places.id eq placeId }) { it.setPlace(request, name, schedule) }
+                    loadPlaceDetail(placeId)!!
+                }
+                call.respond(updated)
+            }
+
+            delete("/{id}") {
+                deletePlace(call.placeId(), call.userId())
+                call.respond(HttpStatusCode.NoContent)
             }
 
             // Any authenticated user may attach a photo to an existing place.
             post("/{id}/photos") {
-                val placeId = call.parameters["id"]?.toLongOrNull()
-                    ?: throw ApiException(HttpStatusCode.BadRequest, "Invalid place ID")
+                val placeId = call.placeId()
                 val userId = call.userId()
                 // Check the target before accepting a potentially large request. Recheck
                 // inside the insert transaction in case it disappears during the upload.
@@ -117,13 +151,17 @@ fun Route.placeRoutes() {
     }
 }
 
+/** The place ID in the path, or 400 when it is not a number. */
+private fun ApplicationCall.placeId(): Long = parameters["id"]?.toLongOrNull()
+    ?: throw ApiException(HttpStatusCode.BadRequest, "Invalid place ID")
+
 /**
  * Validate the API fields before opening a database transaction. The name is
  * trimmed so a whitespace-only value cannot create a nameless place. Length limits
  * count Unicode characters, matching PostgreSQL's varchar columns. The optional
  * text values are preserved, including null, but PostgreSQL cannot store NUL characters.
  */
-private fun validatePlaceRequest(request: CreatePlaceRequest): String {
+private fun validatePlaceRequest(request: PlaceRequest): String {
     val name = request.name.trim()
     if (name.isEmpty() || name.codePointCount(0, name.length) > MAX_PLACE_NAME_LENGTH || '\u0000' in name) {
         throw ApiException(HttpStatusCode.BadRequest, "Name must contain 1 to $MAX_PLACE_NAME_LENGTH valid characters")
@@ -147,54 +185,79 @@ private fun validatePlaceRequest(request: CreatePlaceRequest): String {
     return name
 }
 
+/** Writes the checked request fields; shared by creating and changing a place. */
+private fun UpdateBuilder<*>.setPlace(request: PlaceRequest, name: String, schedule: PlaceSchedule) {
+    this[Places.name] = name
+    this[Places.description] = request.description
+    this[Places.category] = request.category
+    this[Places.latitude] = request.latitude
+    this[Places.longitude] = request.longitude
+    this[Places.address] = request.address
+    this[Places.opensAt] = schedule.opensAt
+    this[Places.closesAt] = schedule.closesAt
+    this[Places.startsAt] = schedule.startsAt
+    this[Places.endsAt] = schedule.endsAt
+}
+
 /**
  * Insert the place and read its persisted values in the same transaction. Lock the
  * creator row until the new foreign-key reference is stored, so a concurrent deletion
  * of that account cannot leave the insert with an invalid creator. The timestamp and
  * ID both come from the database. A new place has no rating, photos or reviews.
  */
-private suspend fun createPlace(request: CreatePlaceRequest, name: String, userId: Long): PlaceDetailDto = dbQuery {
-    val creator = Users.select(Users.id, Users.displayName)
+private suspend fun createPlace(
+    request: PlaceRequest,
+    name: String,
+    schedule: PlaceSchedule,
+    userId: Long,
+): PlaceDetailDto = dbQuery {
+    val creator = Users.select(Users.id)
         .where { Users.id eq userId }
         .forUpdate()
         .singleOrNull() ?: throw ApiException(HttpStatusCode.Unauthorized, "Invalid or expired token")
 
-    // The current PostgreSQL schema uses timestamp WITHOUT time zone. Store the
-    // database clock as a UTC wall-clock value explicitly, even in a non-UTC SQL
-    // session. On reads, interpret that value as UTC in SQL before JDBC converts it;
-    // reading the unzoned column as an Instant would use the JVM's local timezone.
-    val createdAtUtc = CustomFunction("timezone", JavaOffsetDateTimeColumnType(), stringLiteral("UTC"), Places.createdAt)
+    // The created_at column is a timestamp WITHOUT time zone. Store the database clock as
+    // a UTC wall-clock value explicitly, even in a non-UTC SQL session.
     val id = Places.insertAndGetId {
-        it[Places.name] = name
-        it[description] = request.description
-        it[category] = request.category
-        it[latitude] = request.latitude
-        it[longitude] = request.longitude
-        it[address] = request.address
+        it.setPlace(request, name, schedule)
         it[createdBy] = creator[Users.id]
         it[createdAt] = utcNow
     }
-    val row = Places.select(Places.name, Places.description, Places.category, Places.latitude, Places.longitude, Places.address, createdAtUtc)
-        .where { Places.id eq id }
-        .single()
+    // Creation, changes and detail reads share the same response model and the same query.
+    loadPlaceDetail(id.value)!!
+}
 
-    // Creation and detail reads share the same response model from the API contract.
-    // The new place has no photos or reviews yet, so both collections are empty.
-    PlaceDetailDto(
-        id = id.value,
-        name = row[Places.name],
-        description = row[Places.description],
-        category = row[Places.category],
-        latitude = row[Places.latitude],
-        longitude = row[Places.longitude],
-        address = row[Places.address],
-        createdBy = AuthorDto(creator[Users.id].value, creator[Users.displayName]),
-        createdAt = row[createdAtUtc].toInstant().toString(),
-        averageRating = null,
-        reviewCount = 0,
-        photos = emptyList(),
-        reviews = emptyList(),
-    )
+/**
+ * Continue only if the place exists (404) and belongs to the user (403). The row stays
+ * locked until the end of the transaction that changes or deletes it.
+ */
+private fun requireOwnPlace(placeId: Long, userId: Long) {
+    val place = Places.select(Places.createdBy).where { Places.id eq placeId }.forUpdate().singleOrNull()
+        ?: throw ApiException(HttpStatusCode.NotFound, "Place not found")
+    if (place[Places.createdBy].value != userId) {
+        throw ApiException(HttpStatusCode.Forbidden, "Only the creator can change this place")
+    }
+}
+
+/**
+ * Delete an own place. The database removes its photos, reviews and favorites by itself
+ * (ON DELETE CASCADE). The photo files are deleted after the commit: a failed transaction
+ * must not leave a place without its files, while a leftover file does no harm.
+ */
+private suspend fun deletePlace(placeId: Long, userId: Long) = withContext(Dispatchers.IO + NonCancellable) {
+    val fileNames = dbQuery {
+        requireOwnPlace(placeId, userId)
+        val names = Photos.select(Photos.filePath).where { Photos.placeId eq placeId }.map { it[Photos.filePath] }
+        Places.deleteWhere { Places.id eq placeId }
+        names
+    }
+    fileNames.forEach { name ->
+        try {
+            Files.deleteIfExists(Path.of("uploads").resolve(name))
+        } catch (_: IOException) {
+            // The place itself is gone, so the request has succeeded.
+        }
+    }
 }
 
 /** Reject a removed user or an unknown place. Lock both rows during the final insert. */
@@ -420,7 +483,10 @@ private suspend fun findNearbyPlaces(search: NearbySearch): List<PlaceDto> = dbQ
     val candidates = Places.selectAll().where { Places.latitude.between(minLatitude, maxLatitude) }
     search.category?.let { category -> candidates.andWhere { Places.category eq category } }
 
+    val now = Instant.now()
     val nearby = candidates.asSequence()
+        // The map shows what the user can still visit; past events stay in the other lists.
+        .filter { row -> !isEventOver(row[Places.startsAt], row[Places.endsAt], now) }
         .filter { row ->
             // Treat q as literal text, including characters such as '%' and '_'.
             val query = search.query
@@ -459,13 +525,8 @@ private suspend fun findNearbyPlaces(search: NearbySearch): List<PlaceDto> = dbQ
         val row = place.row
         val id = row[Places.id]
         val rating = ratings[id]
-        PlaceDto(
-            id = id.value,
-            name = row[Places.name],
-            category = row[Places.category],
-            latitude = row[Places.latitude],
-            longitude = row[Places.longitude],
-            address = row[Places.address],
+        placeDto(
+            row = row,
             averageRating = rating?.get(averageRating)?.toDouble()?.let { (it * 10).roundToInt() / 10.0 },
             reviewCount = rating?.get(reviewCount)?.toInt() ?: 0,
             coverPhotoUrl = covers[id],

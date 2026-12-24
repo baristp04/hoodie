@@ -47,6 +47,10 @@ data class PlaceDetailDto(
     val createdAt: String,
     val averageRating: Double?,
     val reviewCount: Int,
+    val opensAt: String?,
+    val closesAt: String?,
+    val startsAt: String?,
+    val endsAt: String?,
     val photos: List<PhotoDto>,
     val reviews: List<ReviewDto>,
 )

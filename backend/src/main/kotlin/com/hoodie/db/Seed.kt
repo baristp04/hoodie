@@ -1,7 +1,10 @@
 package com.hoodie.db
 
 import org.jetbrains.exposed.v1.core.CustomFunction
+import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.isNull
+import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.stringLiteral
 import org.jetbrains.exposed.v1.javatime.CurrentTimestamp
 import org.jetbrains.exposed.v1.javatime.JavaInstantColumnType
@@ -10,7 +13,12 @@ import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertIgnore
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import org.jetbrains.exposed.v1.jdbc.update
 import org.mindrot.jbcrypt.BCrypt
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
 
 // Sample data for development and the demo.
 //
@@ -22,6 +30,13 @@ import org.mindrot.jbcrypt.BCrypt
 //   - places and reviews use fixed ids and INSERT ... ON CONFLICT DO NOTHING (Exposed's
 //     insertIgnore); place 1 always exists, so the detail screen can be tested with placeId = 1,
 //   - favorites use insertIgnore on their (user_id, place_id) primary key.
+//
+// Later additions use ids from 1001: the shared database already holds places that users added
+// after the first six, so 7, 8, ... are taken there.
+//
+// Two things are updated on rows that exist: sample places from before the opening hours were
+// introduced get theirs, and sample events that are over move to new dates, so the demo always
+// has upcoming events.
 //
 // Because places and reviews are inserted with explicit ids, PostgreSQL's id sequences do
 // not move forward on their own. resetSequence() moves them past the highest id afterwards,
@@ -57,7 +72,21 @@ private data class SeedPlace(
     val longitude: Double,
     val address: String?,
     val createdByEmail: String,
+    val opensAt: String? = null,
+    val closesAt: String? = null,
+    val event: SeedEvent? = null,
 )
+
+/** Dates of a sample event, counted from the day the server starts (Turkish time). */
+private data class SeedEvent(val startDay: Long, val startTime: String, val endDay: Long, val endTime: String) {
+    val startsAt: OffsetDateTime get() = timeOf(startDay, startTime)
+    val endsAt: OffsetDateTime get() = timeOf(endDay, endTime)
+
+    private fun timeOf(day: Long, time: String): OffsetDateTime =
+        LocalDate.now(ISTANBUL).plusDays(day).atTime(LocalTime.parse(time)).atZone(ISTANBUL).toOffsetDateTime()
+}
+
+private val ISTANBUL: ZoneId = ZoneId.of("Europe/Istanbul")
 
 private data class SeedReview(val id: Long, val placeId: Long, val authorEmail: String, val rating: Int, val comment: String?)
 
@@ -67,15 +96,21 @@ private val seedUsers = listOf(
 )
 
 // Approximate real coordinates around Kadıköy / Karaköy, Istanbul, so that a nearby search
-// from the same area returns several places. One place per category in docs/API.md,
-// except "other" which has one too. Cafe and restaurant names are made up.
+// from the same area returns several places. Every category in docs/API.md has at least one.
+// Cafe, restaurant and workspace names, the opening hours and the events are made up.
 private val seedPlaces = listOf(
-    SeedPlace(1, "Moda Kahve", "Deniz manzaralı küçük bir kahveci.", "cafe", 40.9862, 29.0253, "Moda Cd., Kadıköy", "test@hoodie.dev"),
-    SeedPlace(2, "Yoğurtçu Parkı", "Kadıköy'ün ortasında geniş bir park.", "park", 40.9836, 29.0349, "Caferağa, Kadıköy", "test@hoodie.dev"),
-    SeedPlace(3, "Sahil Lokantası", null, "restaurant", 40.9915, 29.0230, null, "ayse@hoodie.dev"),
-    SeedPlace(4, "İstanbul Modern", "Modern ve çağdaş sanat müzesi.", "museum", 41.0266, 28.9836, "Kılıçali Paşa, Beyoğlu", "ayse@hoodie.dev"),
-    SeedPlace(5, "Marmara Üniversitesi Göztepe Kampüsü", null, "school", 40.9877, 29.0540, "Göztepe, Kadıköy", "test@hoodie.dev"),
+    SeedPlace(1, "Moda Kahve", "Deniz manzaralı küçük bir kahveci.", "cafe", 40.9862, 29.0253, "Moda Cd., Kadıköy", "test@hoodie.dev", "08:00", "23:00"),
+    SeedPlace(2, "Yoğurtçu Parkı", "Kadıköy'ün ortasında geniş bir park.", "park", 40.9836, 29.0349, "Caferağa, Kadıköy", "test@hoodie.dev", "00:00", "00:00"),
+    SeedPlace(3, "Sahil Lokantası", null, "restaurant", 40.9915, 29.0230, null, "ayse@hoodie.dev", "11:00", "01:00"),
+    SeedPlace(4, "İstanbul Modern", "Modern ve çağdaş sanat müzesi.", "museum", 41.0266, 28.9836, "Kılıçali Paşa, Beyoğlu", "ayse@hoodie.dev", "10:00", "18:00"),
+    SeedPlace(5, "Marmara Üniversitesi Göztepe Kampüsü", null, "school", 40.9877, 29.0540, "Göztepe, Kadıköy", "test@hoodie.dev", "08:00", "21:00"),
     SeedPlace(6, "Haydarpaşa Garı", "Tarihi tren garı.", "other", 40.9969, 29.0190, "Rasimpaşa, Kadıköy", "ayse@hoodie.dev"),
+    SeedPlace(1001, "Rıhtım Ortak Ofis", "Hızlı internet, sessiz çalışma salonu ve toplantı odaları.", "workspace", 40.9932, 29.0247, "Rıhtım Cd., Kadıköy", "test@hoodie.dev", "08:00", "22:00"),
+    SeedPlace(1002, "Yeldeğirmeni Çalışma Evi", "Günün her saati açık ortak çalışma alanı.", "workspace", 40.9952, 29.0298, "Rasimpaşa, Kadıköy", "ayse@hoodie.dev", "00:00", "00:00"),
+    SeedPlace(1003, "Moda Sahil Konseri", "Açık havada ücretsiz akustik konser.", "concert", 40.9812, 29.0262, "Moda Sahili, Kadıköy", "test@hoodie.dev", event = SeedEvent(5, "19:00", 5, "22:00")),
+    SeedPlace(1004, "Bahariye Caz Gecesi", "Yerel caz topluluklarından canlı performans.", "concert", 40.9885, 29.0290, "Bahariye Cd., Kadıköy", "ayse@hoodie.dev", event = SeedEvent(12, "20:30", 12, "23:30")),
+    SeedPlace(1005, "Eski Kadıköy Fotoğraf Sergisi", "Semtin son yüz yılından fotoğraflar.", "exhibition", 40.9899, 29.0262, "Caferağa, Kadıköy", "ayse@hoodie.dev", event = SeedEvent(-7, "10:00", 30, "19:00")),
+    SeedPlace(1006, "Karaköy Dijital Sanat Sergisi", "Işık ve sesle kurulan etkileşimli eserler.", "exhibition", 41.0236, 28.9779, "Kemankeş, Karaköy", "test@hoodie.dev", event = SeedEvent(3, "11:00", 60, "20:00")),
 )
 
 // Place 1 gets two reviews (so its average is not a whole number) and place 2 gets a review
@@ -86,12 +121,16 @@ private val seedReviews = listOf(
     SeedReview(3, 2, "ayse@hoodie.dev", 5, null),
     SeedReview(4, 3, "test@hoodie.dev", 3, "Porsiyonlar küçük."),
     SeedReview(5, 4, "ayse@hoodie.dev", 5, "Mutlaka görülmeli."),
+    SeedReview(1001, 1001, "ayse@hoodie.dev", 4, "İnternet hızlı, öğleden sonra kalabalık."),
+    SeedReview(1002, 1002, "test@hoodie.dev", 5, "Gece çalışmak için birebir."),
+    SeedReview(1003, 1005, "test@hoodie.dev", 5, "Eski iskele fotoğrafları çok etkileyici."),
 )
 
 /** The test user's favorites, as (user e-mail, place id). */
 private val seedFavorites = listOf(
     "test@hoodie.dev" to 1L,
     "test@hoodie.dev" to 4L,
+    "test@hoodie.dev" to 1004L,
 )
 
 /**
@@ -130,7 +169,12 @@ fun seedDatabase(): Int = transaction {
             it[address] = place.address
             it[createdBy] = userIds.getValue(place.createdByEmail)
             it[createdAt] = seedUtcNow
+            it[opensAt] = place.opensAt
+            it[closesAt] = place.closesAt
+            it[startsAt] = place.event?.startsAt
+            it[endsAt] = place.event?.endsAt
         }.insertedCount
+        refreshSeedPlace(place)
     }
 
     for (review in seedReviews) {
@@ -156,6 +200,26 @@ fun seedDatabase(): Int = transaction {
     resetSequence("reviews")
 
     inserted
+}
+
+/**
+ * Updates an existing sample row (see the top of this file). The name is compared as well, so
+ * a place that a user added or renamed is never touched, whatever its id is.
+ */
+private fun refreshSeedPlace(place: SeedPlace) {
+    val isSample = (Places.id eq place.id) and (Places.name eq place.name)
+    if (place.opensAt != null) {
+        Places.update({ isSample and Places.opensAt.isNull() and Places.startsAt.isNull() }) {
+            it[opensAt] = place.opensAt
+            it[closesAt] = place.closesAt
+        }
+    }
+    if (place.event != null) {
+        Places.update({ isSample and (Places.endsAt less OffsetDateTime.now()) }) {
+            it[startsAt] = place.event.startsAt
+            it[endsAt] = place.event.endsAt
+        }
+    }
 }
 
 /** Looks up a user's id by e-mail; the user is known to exist at this point. */
