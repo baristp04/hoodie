@@ -50,7 +50,7 @@ class AuthRepository(
      * Asks the server whether the stored token is still accepted (GET /auth/me).
      * MainActivity calls it once when the app starts with a stored token.
      *
-     * - 200: nothing to do, the user stays signed in.
+     * - 200: the user stays signed in and the stored profile is refreshed.
      * - 401: ApiClient's interceptor has already deleted the token, which sends the user
      *   to the login screen.
      * - 404: the token is valid but its user was deleted from the database, so the token
@@ -60,9 +60,11 @@ class AuthRepository(
      */
     suspend fun checkSession() {
         if (!isLoggedIn()) return
-        apiCall { api.me() }.onFailure { error ->
-            if (error is ApiError.Http && error.code == 404) tokenStore.clear()
-        }
+        val token = tokenStore.getToken()
+        apiCall { api.me() }
+            // The user may have logged out while the request was running.
+            .onSuccess { user -> if (tokenStore.getToken() == token) tokenStore.saveUser(user) }
+            .onFailure { error -> if (error is ApiError.Http && error.code == 404) tokenStore.clear() }
     }
 
     /**
@@ -79,6 +81,7 @@ class AuthRepository(
         apiCall { call() }.fold(
             onSuccess = { response ->
                 tokenStore.saveToken(response.token)
+                tokenStore.saveUser(response.user)
                 AuthResult.Success(response.user)
             },
             onFailure = { error ->

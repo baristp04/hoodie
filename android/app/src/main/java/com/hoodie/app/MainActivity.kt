@@ -16,7 +16,6 @@ import androidx.navigation.NavController
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.navOptions
 import androidx.navigation.ui.AppBarConfiguration
-import androidx.navigation.ui.navigateUp
 import androidx.navigation.ui.setupActionBarWithNavController
 import com.hoodie.app.data.repo.AuthRepository
 import com.hoodie.app.databinding.ActivityMainBinding
@@ -42,7 +41,6 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var navController: NavController
-    private lateinit var appBarConfiguration: AppBarConfiguration
 
     private val authRepository = AuthRepository()
 
@@ -87,9 +85,10 @@ class MainActivity : AppCompatActivity() {
         )
         navController.setGraph(graph, null)
 
-        // No "up" arrow on the top-level screens.
-        appBarConfiguration = AppBarConfiguration(setOf(R.id.authFragment, R.id.exploreMapFragment))
-        setupActionBarWithNavController(navController, appBarConfiguration)
+        // The toolbar only shows the screen's title. Every screen counts as top-level here,
+        // because the Navigation Component adds an "up" arrow to all others; the user goes
+        // back with the system's back gesture or button.
+        setupActionBarWithNavController(navController, AppBarConfiguration(graph.map { it.id }.toSet()))
 
         navController.addOnDestinationChangedListener { _, destination, _ ->
             binding.toolbarGroup.isVisible = destination.id in SCREENS_WITH_TOOLBAR
@@ -129,10 +128,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
-
-    /** Pressing the toolbar's up arrow goes back to the previous screen. */
-    override fun onSupportNavigateUp(): Boolean =
-        navController.navigateUp(appBarConfiguration) || super.onSupportNavigateUp()
 
     private companion object {
         /** The other screens have no toolbar: they draw their own title or floating buttons. */

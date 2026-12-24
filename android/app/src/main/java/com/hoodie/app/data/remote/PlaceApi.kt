@@ -1,16 +1,18 @@
 package com.hoodie.app.data.remote
 
-import com.hoodie.app.data.remote.dto.CreatePlaceRequest
 import com.hoodie.app.data.remote.dto.CreateReviewRequest
 import com.hoodie.app.data.remote.dto.PhotoDto
 import com.hoodie.app.data.remote.dto.PlaceDetailDto
 import com.hoodie.app.data.remote.dto.PlaceDto
+import com.hoodie.app.data.remote.dto.PlaceRequest
 import com.hoodie.app.data.remote.dto.ReviewDto
 import okhttp3.MultipartBody
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -43,7 +45,19 @@ interface PlaceApi {
      * The server validates the fields and returns 400 or 401 when appropriate.
      */
     @POST("places")
-    suspend fun createPlace(@Body body: CreatePlaceRequest): PlaceDetailDto
+    suspend fun createPlace(@Body body: PlaceRequest): PlaceDetailDto
+
+    /** Protected: the places and events the signed-in user has added, newest first. */
+    @GET("places/mine")
+    suspend fun getOwnPlaces(): List<PlaceDto>
+
+    /** Protected: replaces the fields of an own place; 403 for somebody else's, 404 if it is gone. */
+    @PUT("places/{id}")
+    suspend fun updatePlace(@Path("id") placeId: Long, @Body body: PlaceRequest): PlaceDetailDto
+
+    /** Protected: deletes an own place with its photos and reviews; same errors as updatePlace. */
+    @DELETE("places/{id}")
+    suspend fun deletePlace(@Path("id") placeId: Long)
 
     /** Protected multipart upload. The repository builds the single photo part. */
     @Multipart

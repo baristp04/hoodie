@@ -8,11 +8,11 @@ import androidx.room.RoomDatabase
 /**
  * The app's local Room database. Owner: Person C.
  *
- * Version 3: the primary key became (ownerId, id). The data here is only a cache of the
+ * Version 4: opening hours and event dates were added. The data here is only a cache of the
  * server plus unsent changes, so on a schema change the tables are recreated
  * (fallbackToDestructiveMigration) and refilled by the next sync.
  */
-@Database(entities = [FavoritePlaceEntity::class], version = 3, exportSchema = false)
+@Database(entities = [FavoritePlaceEntity::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun favoriteDao(): FavoriteDao
 

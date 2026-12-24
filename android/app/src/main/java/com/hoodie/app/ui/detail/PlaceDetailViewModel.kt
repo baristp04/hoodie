@@ -27,6 +27,8 @@ enum class FailureKind { NETWORK, NOT_FOUND, SERVER, UNKNOWN }
 data class DetailContent(
     val name: String,
     val category: String,
+    val latitude: Double,
+    val longitude: Double,
     val address: String?,
     val description: String?,
     val averageRating: Double?,
@@ -38,6 +40,11 @@ data class DetailContent(
     val isOfflineCopy: Boolean,
     /** The row written to Room when the user taps the favorite button. */
     val favoriteTemplate: FavoritePlaceEntity,
+    /** Opening hours of a place or dates of an event, as in PlaceDto. */
+    val opensAt: String? = null,
+    val closesAt: String? = null,
+    val startsAt: String? = null,
+    val endsAt: String? = null,
 )
 
 /** The three states of the screen. */
@@ -156,6 +163,8 @@ private fun Throwable.toFailureKind(): FailureKind = when {
 private fun PlaceDetailDto.toContent() = DetailContent(
     name = name,
     category = category,
+    latitude = latitude,
+    longitude = longitude,
     address = address,
     description = description,
     averageRating = averageRating,
@@ -175,12 +184,22 @@ private fun PlaceDetailDto.toContent() = DetailContent(
         reviewCount = reviewCount,
         coverPhotoUrl = photos.firstOrNull()?.url,
         savedAt = 0, // set by FavoriteRepository when the row is stored
+        opensAt = opensAt,
+        closesAt = closesAt,
+        startsAt = startsAt,
+        endsAt = endsAt,
     ),
+    opensAt = opensAt,
+    closesAt = closesAt,
+    startsAt = startsAt,
+    endsAt = endsAt,
 )
 
 private fun FavoritePlaceEntity.toContent() = DetailContent(
     name = name,
     category = category,
+    latitude = latitude,
+    longitude = longitude,
     address = address,
     description = null,
     averageRating = averageRating,
@@ -190,4 +209,8 @@ private fun FavoritePlaceEntity.toContent() = DetailContent(
     reviews = emptyList(),
     isOfflineCopy = true,
     favoriteTemplate = this,
+    opensAt = opensAt,
+    closesAt = closesAt,
+    startsAt = startsAt,
+    endsAt = endsAt,
 )

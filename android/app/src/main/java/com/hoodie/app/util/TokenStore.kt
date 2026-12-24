@@ -3,6 +3,7 @@ package com.hoodie.app.util
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.hoodie.app.data.remote.dto.UserDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,6 +28,9 @@ object TokenStore {
     /** File name of the SharedPreferences (stored in the app's private data folder). */
     private const val PREFS_NAME = "hoodie_auth"
     private const val KEY_TOKEN = "jwt_token"
+    private const val KEY_USER_ID = "user_id"
+    private const val KEY_USER_EMAIL = "user_email"
+    private const val KEY_USER_NAME = "user_name"
 
     private lateinit var prefs: SharedPreferences
 
@@ -37,6 +41,11 @@ object TokenStore {
     private val _isLoggedIn = MutableStateFlow(false)
     val isLoggedIn: StateFlow<Boolean> = _isLoggedIn.asStateFlow()
 
+    // The signed-in user, stored with the token so the profile is also readable offline.
+    // Null until the server has sent it once (or when nobody is signed in).
+    private val _user = MutableStateFlow<UserDto?>(null)
+    val user: StateFlow<UserDto?> = _user.asStateFlow()
+
     /**
      * Opens the preferences file. Called from HoodieApp.onCreate(), which runs before any
      * Activity, Fragment or ViewModel, so every other method can rely on it.
@@ -45,6 +54,9 @@ object TokenStore {
     fun init(context: Context) {
         prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         _isLoggedIn.value = getToken() != null
+        _user.value = prefs.getString(KEY_USER_EMAIL, null)?.let { email ->
+            UserDto(prefs.getLong(KEY_USER_ID, 0L), email, prefs.getString(KEY_USER_NAME, null).orEmpty())
+        }
     }
 
     /** Stores the token returned by POST /auth/register or POST /auth/login. */
@@ -55,12 +67,23 @@ object TokenStore {
         _isLoggedIn.value = true
     }
 
+    /** Stores the profile that belongs to the token. */
+    fun saveUser(user: UserDto) {
+        prefs.edit {
+            putLong(KEY_USER_ID, user.id)
+            putString(KEY_USER_EMAIL, user.email)
+            putString(KEY_USER_NAME, user.displayName)
+        }
+        _user.value = user
+    }
+
     /** The stored token, or null when the user is not signed in. */
     fun getToken(): String? = prefs.getString(KEY_TOKEN, null)
 
-    /** Deletes the token (logout, or the server answered 401 to a protected request). */
+    /** Deletes the token and the profile (logout, or the server answered 401 to a protected request). */
     fun clear() {
-        prefs.edit { remove(KEY_TOKEN) }
+        prefs.edit { clear() }
+        _user.value = null
         _isLoggedIn.value = false
     }
 

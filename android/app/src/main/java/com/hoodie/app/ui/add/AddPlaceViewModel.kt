@@ -11,8 +11,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.hoodie.app.R
 import com.hoodie.app.data.remote.ApiError
-import com.hoodie.app.data.remote.dto.CreatePlaceRequest
+import com.hoodie.app.data.remote.dto.PlaceDetailDto
+import com.hoodie.app.data.remote.dto.PlaceRequest
 import com.hoodie.app.data.repo.PlaceRepository
+import com.hoodie.app.ui.detail.isEventCategory
+import com.hoodie.app.ui.detail.isEventOver
+import com.hoodie.app.ui.detail.localToServerTime
+import com.hoodie.app.ui.detail.serverToLocalTime
 import com.hoodie.app.ui.explore.DEFAULT_EXPLORE_CENTER
 import com.hoodie.app.ui.explore.ExploreCoordinates
 import kotlinx.coroutines.Dispatchers
@@ -34,11 +39,30 @@ private const val MAX_PHOTO_BYTES = 5 * 1024 * 1024
 /** The server's category values paired with localized labels for the chips. */
 enum class AddPlaceCategory(val apiValue: String, @StringRes val label: Int) {
     CAFE("cafe", R.string.add_category_cafe),
+    WORKSPACE("workspace", R.string.add_category_workspace),
     RESTAURANT("restaurant", R.string.add_category_restaurant),
     PARK("park", R.string.add_category_park),
     MUSEUM("museum", R.string.add_category_museum),
+    CONCERT("concert", R.string.add_category_concert),
+    EXHIBITION("exhibition", R.string.add_category_exhibition),
     SCHOOL("school", R.string.add_category_school),
-    OTHER("other", R.string.add_category_other),
+    OTHER("other", R.string.add_category_other);
+
+    /** Events have a start and an end instead of opening hours. */
+    val isEvent: Boolean get() = isEventCategory(apiValue)
+}
+
+/**
+ * The buttons that open a date or time picker. Chosen values are kept as local "yyyy-MM-dd"
+ * and "HH:mm" texts, which can be stored in the draft and compared directly.
+ */
+enum class ScheduleField(val isDate: Boolean, @StringRes val label: Int) {
+    OPENS(false, R.string.add_schedule_opens),
+    CLOSES(false, R.string.add_schedule_closes),
+    START_DATE(true, R.string.add_schedule_start_date),
+    START_TIME(false, R.string.add_schedule_start_time),
+    END_DATE(true, R.string.add_schedule_end_date),
+    END_TIME(false, R.string.add_schedule_end_time),
 }
 
 /** Bounded, verified image bytes stay in memory across view recreation and upload retries. */
@@ -54,19 +78,29 @@ data class AddPlaceUiState(
     val category: AddPlaceCategory? = null,
     val location: ExploreCoordinates = DEFAULT_EXPLORE_CENTER,
     val userLocation: ExploreCoordinates? = null,
+    val schedule: Map<ScheduleField, String> = emptyMap(),
+    /** True when the form changes an existing place instead of adding one. */
+    val isEditing: Boolean = false,
+    /** The place to change is being loaded, or could not be loaded. */
+    val isLoading: Boolean = false,
+    val loadFailed: Boolean = false,
+    /** Only the first photo of a place is shown, so a place that has one gets no second. */
+    val canHavePhoto: Boolean = true,
     val photo: AddPlacePhoto? = null,
     val isReadingPhoto: Boolean = false,
     val stage: AddPlaceStage = AddPlaceStage.EDITING,
     val createdPlaceId: Long? = null,
     @StringRes val nameError: Int? = null,
     @StringRes val categoryError: Int? = null,
+    @StringRes val scheduleError: Int? = null,
     @StringRes val addressError: Int? = null,
     @StringRes val photoError: Int? = null,
     @StringRes val saveError: Int? = null,
 ) {
     val isSaving: Boolean get() = stage == AddPlaceStage.CREATING || stage == AddPlaceStage.UPLOADING
-    val canEditDetails: Boolean get() = !isSaving && stage != AddPlaceStage.COMPLETE && createdPlaceId == null
-    val canEditPhoto: Boolean get() = !isSaving && !isReadingPhoto && stage != AddPlaceStage.COMPLETE
+    val isReady: Boolean get() = !isSaving && !isLoading && !loadFailed && stage != AddPlaceStage.COMPLETE
+    val canEditDetails: Boolean get() = isReady && createdPlaceId == null
+    val canEditPhoto: Boolean get() = isReady && !isReadingPhoto
 }
 
 /**
@@ -78,10 +112,14 @@ data class AddPlaceUiState(
  * POST /places returns its ID, the form is locked and any further submit only
  * retries the photo upload for that ID. A rotation or a failed upload therefore
  * cannot cause a second place to be created by the same form.
+ *
+ * With the argument EDIT_PLACE_ID the same form changes an existing place: it is loaded into
+ * the draft first and saved with PUT /places/{id}. "Created" then means "already saved".
  */
 class AddPlaceViewModel(application: Application, private val savedState: SavedStateHandle) : AndroidViewModel(application) {
     private val repository = PlaceRepository()
     private val resolver = application.contentResolver
+    private val editPlaceId: Long? = savedState[AddPlaceNavigation.EDIT_PLACE_ID]
     private val _state = MutableStateFlow(
         AddPlaceUiState(
             name = savedState[NAME] ?: "",
@@ -90,6 +128,11 @@ class AddPlaceViewModel(application: Application, private val savedState: SavedS
             category = AddPlaceCategory.entries.firstOrNull { it.apiValue == savedState.get<String>(CATEGORY) },
             location = readCoordinates(AddPlaceNavigation.LATITUDE, AddPlaceNavigation.LONGITUDE) ?: DEFAULT_EXPLORE_CENTER,
             userLocation = readCoordinates(AddPlaceNavigation.USER_LATITUDE, AddPlaceNavigation.USER_LONGITUDE),
+            schedule = ScheduleField.entries.mapNotNull { field ->
+                savedState.get<String>(field.name)?.let { field to it }
+            }.toMap(),
+            isEditing = editPlaceId != null,
+            canHavePhoto = savedState[CAN_HAVE_PHOTO] ?: true,
             createdPlaceId = savedState[AddPlaceNavigation.PLACE_ID],
             stage = if (savedState.get<Boolean>(COMPLETE) == true) AddPlaceStage.COMPLETE else AddPlaceStage.EDITING,
         ),
@@ -97,11 +140,46 @@ class AddPlaceViewModel(application: Application, private val savedState: SavedS
     val state: StateFlow<AddPlaceUiState> = _state.asStateFlow()
 
     init {
+        // After a process restart the draft already holds the place and the user's changes.
+        if (editPlaceId != null && savedState.get<Boolean>(LOADED) != true) loadPlace(editPlaceId)
         // A document URI can be restored after process recreation through its read
         // grant. If the provider is unavailable, the user can choose the photo again.
         savedState.get<String>(PHOTO_URI)?.toUri()?.let { uri ->
             if (_state.value.stage != AddPlaceStage.COMPLETE) loadPhoto(uri, restoring = true)
         }
+    }
+
+    /** Fills the draft with the place that is going to be changed. */
+    private fun loadPlace(placeId: Long) {
+        _state.update { it.copy(isLoading = true, loadFailed = false, saveError = null) }
+        viewModelScope.launch {
+            repository.placeDetail(placeId)
+                .onSuccess(::fillDraft)
+                .onFailure { error ->
+                    _state.update { it.copy(isLoading = false, loadFailed = true, saveError = messageFor(error, uploading = false)) }
+                }
+        }
+    }
+
+    private fun fillDraft(place: PlaceDetailDto) {
+        // The setters below only accept input once the form is ready.
+        _state.update { it.copy(isLoading = false) }
+        updateText(place.name, place.description.orEmpty(), place.address.orEmpty())
+        AddPlaceCategory.entries.firstOrNull { it.apiValue == place.category }?.let(::selectCategory)
+        selectLocation(ExploreCoordinates(place.latitude, place.longitude))
+        place.opensAt?.let { setSchedule(ScheduleField.OPENS, it) }
+        place.closesAt?.let { setSchedule(ScheduleField.CLOSES, it) }
+        place.startsAt?.let(::serverToLocalTime)?.let { (date, time) ->
+            setSchedule(ScheduleField.START_DATE, date)
+            setSchedule(ScheduleField.START_TIME, time)
+        }
+        place.endsAt?.let(::serverToLocalTime)?.let { (date, time) ->
+            setSchedule(ScheduleField.END_DATE, date)
+            setSchedule(ScheduleField.END_TIME, time)
+        }
+        savedState[CAN_HAVE_PHOTO] = place.photos.isEmpty()
+        _state.update { it.copy(canHavePhoto = place.photos.isEmpty()) }
+        savedState[LOADED] = true
     }
 
     private fun readCoordinates(latitudeKey: String, longitudeKey: String): ExploreCoordinates? {
@@ -129,7 +207,20 @@ class AddPlaceViewModel(application: Application, private val savedState: SavedS
     fun selectCategory(category: AddPlaceCategory) {
         if (!_state.value.canEditDetails) return
         savedState[CATEGORY] = category.apiValue
-        _state.update { it.copy(category = category, categoryError = null, saveError = null) }
+        _state.update { it.copy(category = category, categoryError = null, scheduleError = null, saveError = null) }
+    }
+
+    /** Stores the value of a date or time picker; null clears it. */
+    fun setSchedule(field: ScheduleField, value: String?) {
+        if (!_state.value.canEditDetails) return
+        savedState[field.name] = value
+        _state.update {
+            it.copy(
+                schedule = if (value != null) it.schedule + (field to value) else it.schedule - field,
+                scheduleError = null,
+                saveError = null,
+            )
+        }
     }
 
     fun selectLocation(location: ExploreCoordinates) {
@@ -247,7 +338,12 @@ class AddPlaceViewModel(application: Application, private val savedState: SavedS
     /** A second submission after partial success uploads only to the confirmed server ID. */
     fun submit() {
         val current = _state.value
-        if (current.isSaving || current.isReadingPhoto || current.stage == AddPlaceStage.COMPLETE) return
+        if (current.loadFailed && editPlaceId != null) {
+            // The button says "try again" while there is nothing to save yet.
+            loadPlace(editPlaceId)
+            return
+        }
+        if (!current.canEditPhoto) return
         val existingId = current.createdPlaceId
         if (existingId != null) {
             val photo = current.photo ?: return
@@ -264,24 +360,32 @@ class AddPlaceViewModel(application: Application, private val savedState: SavedS
         }
         val category = current.category
         val categoryError = if (category == null) R.string.add_error_category_required else null
+        val scheduleError = scheduleError(current)
         val addressError = if (current.address.codePointCount(0, current.address.length) > MAX_ADDRESS_LENGTH || '\u0000' in current.address) R.string.add_error_address_length else null
         val inputError = if (!current.location.isValid() || '\u0000' in current.description) R.string.add_error_invalid_input else null
-        if (nameError != null || categoryError != null || addressError != null || inputError != null || category == null) {
-            _state.update { it.copy(nameError = nameError, categoryError = categoryError, addressError = addressError, saveError = inputError) }
+        if (nameError != null || categoryError != null || scheduleError != null || addressError != null || inputError != null || category == null) {
+            _state.update { it.copy(nameError = nameError, categoryError = categoryError, scheduleError = scheduleError, addressError = addressError, saveError = inputError) }
             return
         }
 
-        val request = CreatePlaceRequest(
+        // Values of the other kind may be left over from before the category was changed.
+        val hours = current.schedule.takeIf { !category.isEvent }.orEmpty()
+        val request = PlaceRequest(
             name = name,
             description = current.description.takeIf { it.isNotBlank() },
             category = category.apiValue,
             latitude = current.location.latitude,
             longitude = current.location.longitude,
             address = current.address.takeIf { it.isNotBlank() },
+            opensAt = hours[ScheduleField.OPENS],
+            closesAt = hours[ScheduleField.CLOSES],
+            startsAt = current.eventStart(),
+            endsAt = current.eventEnd(),
         )
-        _state.update { it.copy(stage = AddPlaceStage.CREATING, nameError = null, categoryError = null, addressError = null, saveError = null) }
+        _state.update { it.copy(stage = AddPlaceStage.CREATING, nameError = null, categoryError = null, scheduleError = null, addressError = null, saveError = null) }
         viewModelScope.launch {
-            val created = repository.createPlace(request).getOrElse { error ->
+            val result = if (editPlaceId != null) repository.updatePlace(editPlaceId, request) else repository.createPlace(request)
+            val created = result.getOrElse { error ->
                 _state.update { it.copy(stage = AddPlaceStage.EDITING, saveError = messageFor(error, uploading = false)) }
                 return@launch
             }
@@ -295,6 +399,35 @@ class AddPlaceViewModel(application: Application, private val savedState: SavedS
             val photo = current.photo
             if (photo == null) finishSave() else uploadPhoto(created.id, photo)
         }
+    }
+
+    /** Checks the hours or dates that belong to the chosen category. */
+    @StringRes
+    private fun scheduleError(state: AddPlaceUiState): Int? {
+        val values = state.schedule
+        fun incomplete(first: ScheduleField, second: ScheduleField) = (first in values) != (second in values)
+        if (state.category?.isEvent != true) {
+            return if (incomplete(ScheduleField.OPENS, ScheduleField.CLOSES)) R.string.add_error_hours_incomplete else null
+        }
+        val start = state.eventStart() ?: return R.string.add_error_start_required
+        if (incomplete(ScheduleField.END_DATE, ScheduleField.END_TIME)) return R.string.add_error_end_incomplete
+        val end = state.eventEnd()
+        return when {
+            // Both have the same ISO form, which sorts like the times.
+            end != null && end <= start -> R.string.add_error_end_before_start
+            // An old event may still be corrected, but adding one would not show it anywhere.
+            !state.isEditing && isEventOver(start, end) -> R.string.add_error_event_over
+            else -> null
+        }
+    }
+
+    /** Start of the event in the server's form; null for a place or while it is incomplete. */
+    private fun AddPlaceUiState.eventStart() = eventTime(ScheduleField.START_DATE, ScheduleField.START_TIME)
+    private fun AddPlaceUiState.eventEnd() = eventTime(ScheduleField.END_DATE, ScheduleField.END_TIME)
+
+    private fun AddPlaceUiState.eventTime(dateField: ScheduleField, timeField: ScheduleField): String? {
+        if (category?.isEvent != true) return null
+        return localToServerTime(schedule[dateField] ?: return null, schedule[timeField] ?: return null)
     }
 
     private suspend fun uploadPhoto(placeId: Long, photo: AddPlacePhoto) {
@@ -318,8 +451,14 @@ class AddPlaceViewModel(application: Application, private val savedState: SavedS
 
     @StringRes
     private fun messageFor(error: Throwable, uploading: Boolean): Int = when (error) {
-        is ApiError.Network -> if (uploading) R.string.add_error_upload_network else R.string.add_error_create_network
+        is ApiError.Network -> when {
+            uploading -> R.string.add_error_upload_network
+            editPlaceId != null -> R.string.add_error_edit_network
+            else -> R.string.add_error_create_network
+        }
         is ApiError.Http -> when {
+            // Deleted meanwhile, or not the user's own place.
+            editPlaceId != null && error.code in listOf(403, 404) -> R.string.add_error_edit_missing
             error.code == 400 -> if (uploading) R.string.add_error_upload_invalid else R.string.add_error_invalid_input
             error.code == 404 && uploading -> R.string.add_error_upload_missing_place
             error.code >= 500 -> if (uploading) R.string.add_error_upload_server else R.string.add_error_create_server
@@ -342,5 +481,7 @@ class AddPlaceViewModel(application: Application, private val savedState: SavedS
         private const val PHOTO_URI = "draftPhotoUri"
         private const val OWNS_PHOTO_GRANT = "draftOwnsPhotoGrant"
         private const val COMPLETE = "draftComplete"
+        private const val LOADED = "draftLoaded"
+        private const val CAN_HAVE_PHOTO = "draftCanHavePhoto"
     }
 }

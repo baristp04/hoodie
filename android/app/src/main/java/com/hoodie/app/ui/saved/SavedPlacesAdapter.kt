@@ -3,23 +3,25 @@ package com.hoodie.app.ui.saved
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.hoodie.app.R
-import com.hoodie.app.data.local.FavoritePlaceEntity
 import com.hoodie.app.databinding.ItemSavedPlaceBinding
-import com.hoodie.app.ui.detail.categoryLabelRes
+import com.hoodie.app.ui.detail.categoryLine
 import com.hoodie.app.ui.detail.loadCover
 import com.hoodie.app.ui.detail.ratingText
 
 /**
- * Rows of the saved places list. Owner: Person C.
- * [onClick] receives the tapped place's id; the fragment opens its detail screen with it.
+ * Rows of both lists on the saved places screen: favorites and own places.
+ * [onClick] receives the tapped place's id. [onOptions] is called for the three dots of an own
+ * place, with that button as the anchor of the menu.
  */
 class SavedPlacesAdapter(
     private val onClick: (placeId: Long) -> Unit,
-) : ListAdapter<FavoritePlaceEntity, SavedPlacesAdapter.ViewHolder>(DIFF) {
+    private val onOptions: (anchor: View, row: SavedRow) -> Unit,
+) : ListAdapter<SavedRow, SavedPlacesAdapter.ViewHolder>(DIFF) {
 
     /** Holds the views of one row (ViewBinding of item_saved_place.xml). */
     class ViewHolder(val binding: ItemSavedPlaceBinding) : RecyclerView.ViewHolder(binding.root)
@@ -30,27 +32,31 @@ class SavedPlacesAdapter(
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        val place = getItem(position)
+        val row = getItem(position)
         val context = holder.itemView.context
         with(holder.binding) {
-            textName.text = place.name
-            textCategory.setText(categoryLabelRes(place.category))
+            textName.text = row.name
+            textCategory.text = categoryLine(context, row.category, row.startsAt, row.endsAt)
             textRating.text =
-                ratingText(context, place.averageRating, place.reviewCount, R.string.place_rating_format)
+                ratingText(context, row.averageRating, row.reviewCount, R.string.place_rating_format)
 
             // A favorite added offline is marked until the server has it.
-            textPending.visibility =
-                if (place.syncState == FavoritePlaceEntity.SYNC_PENDING_ADD) View.VISIBLE else View.GONE
+            textPending.isVisible = row.isPending
 
-            imageCover.loadCover(place.coverPhotoUrl, place.category)
-            root.setOnClickListener { onClick(place.id) }
+            // Only own places can be changed or deleted.
+            buttonOptions.isVisible = row.isOwn
+            buttonOptions.contentDescription = context.getString(R.string.saved_own_options, row.name)
+            buttonOptions.setOnClickListener { onOptions(it, row) }
+
+            imageCover.loadCover(row.coverPhotoUrl, row.category)
+            root.setOnClickListener { onClick(row.id) }
         }
     }
 
     private companion object {
-        val DIFF = object : DiffUtil.ItemCallback<FavoritePlaceEntity>() {
-            override fun areItemsTheSame(old: FavoritePlaceEntity, new: FavoritePlaceEntity) = old.id == new.id
-            override fun areContentsTheSame(old: FavoritePlaceEntity, new: FavoritePlaceEntity) = old == new
+        val DIFF = object : DiffUtil.ItemCallback<SavedRow>() {
+            override fun areItemsTheSame(old: SavedRow, new: SavedRow) = old.id == new.id
+            override fun areContentsTheSame(old: SavedRow, new: SavedRow) = old == new
         }
     }
 }

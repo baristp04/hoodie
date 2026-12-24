@@ -18,6 +18,7 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,23 +26,28 @@ import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
+import com.google.android.material.chip.Chip
 import com.google.android.material.color.MaterialColors
 import com.hoodie.app.R
 import com.hoodie.app.data.remote.dto.PlaceDto
 import com.hoodie.app.data.repo.AuthRepository
 import com.hoodie.app.databinding.FragmentExploreMapBinding
+import com.hoodie.app.ui.add.AddPlaceCategory
 import com.hoodie.app.ui.add.AddPlaceNavigation
 import com.hoodie.app.ui.detail.TURKISH
 import com.hoodie.app.ui.detail.categoryIconRes
-import com.hoodie.app.ui.detail.categoryLabelRes
+import com.hoodie.app.ui.detail.categoryLine
 import com.hoodie.app.ui.detail.loadCover
 import com.hoodie.app.ui.detail.ratingText
 import com.hoodie.app.ui.map.configureHoodieMap
@@ -52,6 +58,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.osmdroid.events.MapEventsReceiver
+import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
@@ -61,7 +68,8 @@ import org.osmdroid.views.overlay.Marker
  * device location only after permission is granted. Searching from the map's center
  * also works when location access is unavailable. Each nearby result has its own pin:
  * tapping it shows the place in the panel below the map, and tapping the panel opens the
- * detail screen. The screen also holds the entries to saved places and logging out.
+ * detail screen. A search bar and category chips above the map filter the results.
+ * The screen also holds the entries to saved places and logging out.
  */
 class ExploreMapFragment : Fragment() {
 
@@ -74,6 +82,8 @@ class ExploreMapFragment : Fragment() {
     private val placeMarkers = mutableMapOf<Long, Marker>()
     private var renderedPlaces: List<PlaceDto> = emptyList()
     private var renderedSelectionId: Long? = null
+    // Filter chips by category code; the key of the "all" chip is null.
+    private var filterChips: Map<String?, Chip> = emptyMap()
 
     // Keep the last visible camera when the map's view is destroyed on navigation.
     // A return from place details should preserve the zoom and the panned area.
@@ -124,6 +134,7 @@ class ExploreMapFragment : Fragment() {
         // first, so pins (drawn later) get the tap before it.
         map.overlays.add(MapEventsOverlay(object : MapEventsReceiver {
             override fun singleTapConfirmedHelper(point: GeoPoint): Boolean {
+                hideKeyboard()
                 viewModel.selectPlace(null)
                 return false
             }
@@ -131,6 +142,7 @@ class ExploreMapFragment : Fragment() {
             override fun longPressHelper(point: GeoPoint): Boolean = false
         }))
 
+        setUpFilters()
         binding.buttonLocation.setOnClickListener { onLocationClicked() }
         binding.buttonLocationSettings.setOnClickListener { onLocationClicked() }
         binding.groupSelectedPlace.setOnClickListener {
@@ -165,7 +177,8 @@ class ExploreMapFragment : Fragment() {
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.state.collect { render(it) }
+                launch { viewModel.state.collect { render(it) } }
+                launch { viewModel.filteredResults.collect(::moveCameraToResults) }
             }
         }
     }
@@ -182,7 +195,7 @@ class ExploreMapFragment : Fragment() {
             else if (state.locationStatus == ExploreLocationStatus.LOCATING) viewModel.locationUnavailable()
             val coordinates = ExploreCoordinates(result.getDouble(AddPlaceNavigation.LATITUDE), result.getDouble(AddPlaceNavigation.LONGITUDE))
             centerOn(coordinates)
-            viewModel.searchNearby(coordinates)
+            viewModel.showNewPlace(coordinates)
             return
         }
         if (hasLocationPermission()) {
@@ -242,6 +255,55 @@ class ExploreMapFragment : Fragment() {
             val center = map.mapCenter
             lastCamera = MapCamera(center.latitude, center.longitude, map.zoomLevelDouble)
         }
+    }
+
+    /** Fills the row of category chips and connects them and the search bar to the ViewModel. */
+    private fun setUpFilters() {
+        // "All" first, then the same categories in the same order as on the add place screen.
+        val categories = listOf<AddPlaceCategory?>(null) + AddPlaceCategory.entries
+        filterChips = categories.associate { category ->
+            val chip = layoutInflater.inflate(R.layout.item_filter_chip, binding.filterChips, false) as Chip
+            chip.setText(category?.label ?: R.string.explore_filter_all)
+            // The icons match the pins on the map.
+            if (category != null) chip.setChipIconResource(categoryIconRes(category.apiValue))
+            chip.setOnClickListener { viewModel.selectCategory(category?.apiValue) }
+            binding.filterChips.addView(chip)
+            category?.apiValue to chip
+        }
+
+        binding.inputSearch.doAfterTextChanged { viewModel.setQuery(it?.toString().orEmpty()) }
+        binding.inputSearch.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                hideKeyboard()
+                viewModel.submitQuery()
+                true
+            } else {
+                false
+            }
+        }
+        binding.buttonClearSearch.setOnClickListener { binding.inputSearch.text?.clear() }
+    }
+
+    private fun hideKeyboard() {
+        binding.inputSearch.clearFocus()
+        WindowCompat.getInsetsController(requireActivity().window, binding.root).hide(WindowInsetsCompat.Type.ime())
+    }
+
+    /**
+     * After a filter change the only results may lie outside the visible part of the map,
+     * e.g. a museum 6 km away. Then zoom out or move just enough to show all of them. The
+     * camera stays where the user put it as long as at least one result is visible.
+     */
+    private fun moveCameraToResults(places: List<PlaceDto>) {
+        val map = binding.mapView
+        // Before its first layout the map has no size and no visible area to compare with.
+        if (places.isEmpty() || !map.isLayoutOccurred) return
+        val points = places.map { GeoPoint(it.latitude, it.longitude) }
+        val visibleArea = map.boundingBox
+        if (points.any(visibleArea::contains)) return
+        // The border keeps pins away from the controls that lie over the map's edges.
+        val border = minOf(map.width, map.height) / 4
+        map.zoomToBoundingBox(BoundingBox.fromGeoPoints(points), false, border, DEFAULT_ZOOM, null)
     }
 
     /** Centers the panel on wide screens and makes room for large text on narrow ones. */
@@ -450,6 +512,7 @@ class ExploreMapFragment : Fragment() {
                     // The panel replaces the default osmdroid information bubble.
                     setInfoWindow(null)
                     setOnMarkerClickListener { _, _ ->
+                        hideKeyboard()
                         viewModel.selectPlace(place.id)
                         true
                     }
@@ -513,6 +576,7 @@ class ExploreMapFragment : Fragment() {
     }
 
     private fun render(state: ExploreUiState) {
+        renderFilters(state)
         renderUserLocation(state.userLocation)
         renderPlaceMarkers(state.places, state.selectedPlaceId)
         renderSelectedPlace(state)
@@ -542,7 +606,10 @@ class ExploreMapFragment : Fragment() {
         binding.textPlacesStatus.text = when {
             state.isLoading -> getString(R.string.explore_places_loading)
             state.placesError != null -> getString(state.placesError)
-            state.places.isEmpty() -> getString(R.string.explore_places_empty)
+            state.places.isEmpty() -> emptyMessage(state)
+            state.searchText.isNotEmpty() -> resources.getQuantityString(
+                R.plurals.explore_search_count, state.places.size, state.places.size, state.searchText,
+            )
             else -> resources.getQuantityString(R.plurals.explore_places_count, state.places.size, state.places.size)
         }
         binding.textPlacesStatus.setTextColor(
@@ -554,6 +621,24 @@ class ExploreMapFragment : Fragment() {
         )
     }
 
+    private fun renderFilters(state: ExploreUiState) {
+        // The ViewModel changes the text itself only when it resets the filters. Setting an
+        // equal text again would move the cursor while the user is typing.
+        if (binding.inputSearch.text?.toString() != state.query) binding.inputSearch.setText(state.query)
+        binding.buttonClearSearch.isVisible = state.query.isNotEmpty()
+        filterChips[state.category]?.isChecked = true
+    }
+
+    /** Nothing was found: the advice depends on which filters are active. */
+    private fun emptyMessage(state: ExploreUiState): String = when {
+        state.searchText.isNotEmpty() -> getString(
+            if (state.category != null) R.string.explore_search_empty_category else R.string.explore_search_empty,
+            state.searchText,
+        )
+        state.category != null -> getString(R.string.explore_places_empty_category)
+        else -> getString(R.string.explore_places_empty)
+    }
+
     /** The panel shows either the selected place or the status texts. */
     private fun renderSelectedPlace(state: ExploreUiState) {
         val place = state.selectedPlace
@@ -562,7 +647,8 @@ class ExploreMapFragment : Fragment() {
         if (place == null) return
         binding.imageSelectedCover.loadCover(place.coverPhotoUrl, place.category)
         binding.textSelectedName.text = place.name
-        binding.textSelectedCategory.setText(categoryLabelRes(place.category))
+        binding.textSelectedCategory.text =
+            categoryLine(requireContext(), place.category, place.startsAt, place.endsAt)
         binding.textSelectedRating.text =
             ratingText(requireContext(), place.averageRating, place.reviewCount, R.string.place_rating_format)
         val distance = place.distanceMeters.takeIf { state.distancesAreFromUser }
@@ -593,6 +679,7 @@ class ExploreMapFragment : Fragment() {
         placeMarkers.clear()
         renderedPlaces = emptyList()
         renderedSelectionId = null
+        filterChips = emptyMap()
         _binding = null
         super.onDestroyView()
     }

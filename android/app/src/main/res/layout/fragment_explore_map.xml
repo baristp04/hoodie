@@ -6,13 +6,21 @@
     selected. It is a neighbor of the map instead of covering it, so the center of the map
     (which "Bu bölgede ara" and "Mekan ekle" use) is the center the user sees. The negative
     margin only lets the map continue behind the panel's rounded corners.
+
+    focusableInTouchMode lets the root take the first focus. Otherwise older Android versions
+    would give it to the search bar and open the keyboard together with the screen.
+    Without defaultFocusHighlightEnabled="false" the whole screen would turn gray while the
+    root has the focus and a hardware keyboard is used.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical">
+    android:defaultFocusHighlightEnabled="false"
+    android:focusableInTouchMode="true"
+    android:orientation="vertical"
+    tools:targetApi="26">
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -25,50 +33,118 @@
             android:layout_height="match_parent"
             android:contentDescription="@string/explore_map_description" />
 
-        <!-- One row, so the search button can never overlap the round ones on a narrow screen.
-             The start padding balances them and keeps it close to the middle; the smallest
-             phones do without it, so the text fits. -->
+        <!-- Search bar with the round buttons, then the category filters and "Bu bölgede ara".
+             The side margins are set on the rows, so the chips can scroll to the screen edge. -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="top"
-            android:clipToPadding="false"
             android:clipChildren="false"
-            android:orientation="horizontal"
-            android:padding="16dp">
+            android:clipToPadding="false"
+            android:orientation="vertical"
+            android:paddingTop="16dp"
+            android:paddingBottom="8dp">
 
-            <FrameLayout
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="8dp"
-                android:layout_weight="1"
+                android:layout_marginStart="16dp"
+                android:layout_marginEnd="16dp"
                 android:clipChildren="false"
-                android:clipToPadding="false"
-                android:paddingStart="@dimen/explore_search_start_space"
-                android:paddingEnd="0dp">
+                android:orientation="horizontal">
+
+                <!-- The search bar. The button that clears it is only visible with a text. -->
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_floating_pill"
+                    android:elevation="4dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <!-- saveEnabled="false": the ViewModel keeps the text together with its results -->
+                    <EditText
+                        android:id="@+id/input_search"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:drawablePadding="8dp"
+                        android:hint="@string/explore_search_hint"
+                        android:imeOptions="actionSearch"
+                        android:importantForAutofill="no"
+                        android:inputType="text"
+                        android:maxLength="100"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="8dp"
+                        android:saveEnabled="false"
+                        android:textAppearance="?attr/textAppearanceBodyLarge"
+                        android:textColorHint="?attr/colorOnSurfaceVariant"
+                        app:drawableStartCompat="@drawable/ic_search"
+                        app:drawableTint="?attr/colorOnSurfaceVariant"
+                        tools:targetApi="26" />
+
+                    <ImageButton
+                        android:id="@+id/button_clear_search"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/explore_button_clear_search"
+                        android:visibility="gone"
+                        app:srcCompat="@drawable/ic_close"
+                        app:tint="?attr/colorOnSurfaceVariant" />
+                </LinearLayout>
+
+                <ImageButton
+                    android:id="@+id/button_saved"
+                    style="@style/Widget.Hoodie.FloatingIconButton"
+                    android:contentDescription="@string/saved_menu_open"
+                    app:srcCompat="@drawable/ic_favorite" />
+
+                <!-- Opens the menu with "Çıkış yap" -->
+                <ImageButton
+                    android:id="@+id/button_more"
+                    style="@style/Widget.Hoodie.FloatingIconButton"
+                    android:layout_marginStart="8dp"
+                    android:contentDescription="@string/explore_button_more"
+                    app:srcCompat="@drawable/ic_more_vert" />
+            </LinearLayout>
+
+            <!-- The styles set the arrangement; it differs in landscape -->
+            <LinearLayout
+                style="@style/Widget.Hoodie.MapFilterGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:clipChildren="false">
+
+                <HorizontalScrollView
+                    style="@style/Widget.Hoodie.MapChipRow"
+                    android:clipToPadding="false"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:scrollbars="none">
+
+                    <!-- ExploreMapFragment adds the chips -->
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/filter_chips"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:chipSpacing="8dp"
+                        app:selectionRequired="true"
+                        app:singleLine="true"
+                        app:singleSelection="true" />
+                </HorizontalScrollView>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/button_search_area"
-                    style="@style/Widget.Hoodie.Button.Floating.Pill"
+                    style="@style/Widget.Hoodie.Button.Floating.Pill.SearchArea"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="center_horizontal"
                     android:text="@string/explore_button_search_area" />
-            </FrameLayout>
-
-            <ImageButton
-                android:id="@+id/button_saved"
-                style="@style/Widget.Hoodie.FloatingIconButton"
-                android:contentDescription="@string/saved_menu_open"
-                app:srcCompat="@drawable/ic_favorite" />
-
-            <!-- Opens the menu with "Çıkış yap" -->
-            <ImageButton
-                android:id="@+id/button_more"
-                style="@style/Widget.Hoodie.FloatingIconButton"
-                android:layout_marginStart="8dp"
-                android:contentDescription="@string/explore_button_more"
-                app:srcCompat="@drawable/ic_more_vert" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- One row, so on a narrow screen the attribution wraps instead of running under the

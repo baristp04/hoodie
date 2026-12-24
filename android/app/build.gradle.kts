@@ -49,6 +49,11 @@ android {
         // Generates the BuildConfig class (for API_BASE_URL)
         buildConfig = true
     }
+
+    testOptions {
+        // Lets the Robolectric tests read the app's own strings, colors and styles
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {

@@ -23,14 +23,14 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- The insets put the title 8dp after the 56dp wide back button.
-             The arrow's green color comes from drawerArrowStyle in themes.xml. -->
+        <!-- Only a title, lined up with the 16dp margin of the content; there is no back
+             arrow (see MainActivity). -->
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="56dp"
-            app:contentInsetStartWithNavigation="0dp"
-            app:titleMarginStart="8dp" />
+            app:contentInsetStart="16dp"
+            app:titleMarginStart="0dp" />
 
         <com.google.android.material.divider.MaterialDivider
             android:layout_width="match_parent"

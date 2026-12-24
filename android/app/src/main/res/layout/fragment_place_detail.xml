@@ -128,6 +128,20 @@
                     app:drawableStartCompat="@drawable/ic_location"
                     app:drawableTint="?attr/colorOnSurfaceVariant" />
 
+                <!-- Opening hours of a place, or date and time of an event -->
+                <TextView
+                    android:id="@+id/text_schedule"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:drawablePadding="8dp"
+                    android:gravity="center_vertical"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    app:drawableStartCompat="@drawable/ic_schedule"
+                    app:drawableTint="?attr/colorOnSurfaceVariant"
+                    tools:text="08:00–23:00 · Açık" />
+
                 <TextView
                     android:id="@+id/text_description"
                     android:layout_width="match_parent"
@@ -142,6 +156,17 @@
                     android:layout_marginTop="12dp"
                     android:textAppearance="?attr/textAppearanceBodySmall"
                     android:textColor="?attr/colorOnSurfaceVariant" />
+
+                <!-- Opens Google Maps with a route to the place -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/button_directions"
+                    style="@style/Widget.Hoodie.Button.Outlined"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="@string/detail_button_directions"
+                    app:icon="@drawable/ic_directions"
+                    app:iconGravity="textStart" />
 
                 <TextView
                     android:id="@+id/text_offline_notice"
@@ -257,6 +282,7 @@
         android:id="@+id/floating_buttons"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:clipChildren="false"
         android:clipToPadding="false"
         android:padding="16dp">
 
@@ -268,13 +294,29 @@
             app:srcCompat="@drawable/ic_arrow_back"
             app:tint="?attr/colorPrimary" />
 
-        <!-- The fragment sets the icon, color and description for each state -->
-        <ImageButton
-            android:id="@+id/button_favorite"
-            style="@style/Widget.Hoodie.FloatingIconButton"
+        <!-- Hidden until the place is loaded -->
+        <LinearLayout
+            android:id="@+id/place_actions"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:layout_gravity="end"
-            android:contentDescription="@string/detail_button_favorite_add"
-            android:visibility="gone"
-            app:srcCompat="@drawable/ic_favorite" />
+            android:clipChildren="false"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <ImageButton
+                android:id="@+id/button_share"
+                style="@style/Widget.Hoodie.FloatingIconButton"
+                android:layout_marginEnd="8dp"
+                android:contentDescription="@string/detail_button_share"
+                app:srcCompat="@drawable/ic_share" />
+
+            <!-- The fragment sets the icon, color and description for each state -->
+            <ImageButton
+                android:id="@+id/button_favorite"
+                style="@style/Widget.Hoodie.FloatingIconButton"
+                android:contentDescription="@string/detail_button_favorite_add"
+                app:srcCompat="@drawable/ic_favorite" />
+        </LinearLayout>
     </FrameLayout>
 </FrameLayout>

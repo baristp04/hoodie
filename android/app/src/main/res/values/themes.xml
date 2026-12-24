@@ -22,6 +22,9 @@
         <item name="colorOnSurfaceVariant">@color/hoodie_ink_secondary</item>
         <!-- Popup menus take their background from here; without it they get a purple tint -->
         <item name="colorSurfaceContainer">@color/hoodie_surface</item>
+        <!-- The same for dialogs and the date and time pickers; "Highest" is the clock face -->
+        <item name="colorSurfaceContainerHigh">@color/hoodie_surface</item>
+        <item name="colorSurfaceContainerHighest">@color/hoodie_surface_secondary</item>
         <item name="colorOutline">@color/hoodie_outline</item>
         <item name="colorOutlineVariant">@color/hoodie_outline</item>
         <item name="colorError">@color/hoodie_error</item>
@@ -43,8 +46,5 @@
 
         <!-- Default button look, so layouts only name a style when they need another one -->
         <item name="materialButtonStyle">@style/Widget.Hoodie.Button</item>
-
-        <!-- Back arrow of the toolbar -->
-        <item name="drawerArrowStyle">@style/Widget.Hoodie.BackArrow</item>
     </style>
 </resources>

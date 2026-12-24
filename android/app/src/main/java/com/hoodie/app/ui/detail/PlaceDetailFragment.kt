@@ -1,5 +1,7 @@
 package com.hoodie.app.ui.detail
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -24,8 +26,8 @@ import com.hoodie.app.util.limitContentWidth
 import kotlinx.coroutines.launch
 
 /**
- * Place detail screen: information, cover photo, rating, reviews, a form to write a review
- * and the favorite button. Owner: Person C.
+ * Place detail screen: information, cover photo, rating, reviews, a form to write a review,
+ * the favorite button, directions in Google Maps and sharing the place with another app. Owner: Person C.
  *
  * The place id arrives as the navigation argument "placeId" (the ViewModel reads it).
  * The screen has three states (loading, error with retry, content) driven by the ViewModel.
@@ -72,6 +74,9 @@ class PlaceDetailFragment : Fragment() {
 
         binding.buttonRetry.setOnClickListener { viewModel.retry() }
         binding.buttonFavorite.setOnClickListener { viewModel.toggleFavorite() }
+        // Both only need the stored coordinates, so they also work with the offline copy.
+        binding.buttonDirections.setOnClickListener { shownContent()?.let(::openDirections) }
+        binding.buttonShare.setOnClickListener { shownContent()?.let(::sharePlace) }
         binding.buttonSendReview.setOnClickListener {
             // A RatingBar with step 1 reports 0.0 when nothing is chosen; the ViewModel rejects 0.
             viewModel.submitReview(
@@ -96,8 +101,9 @@ class PlaceDetailFragment : Fragment() {
         binding.progress.visibility = if (state is DetailUiState.Loading) View.VISIBLE else View.GONE
         binding.errorGroup.visibility = if (state is DetailUiState.Error) View.VISIBLE else View.GONE
         binding.scrollContent.visibility = if (state is DetailUiState.Content) View.VISIBLE else View.GONE
-        // Back is always available; there is nothing to mark as favorite until the place is loaded.
-        binding.buttonFavorite.isVisible = state is DetailUiState.Content
+        // Back is always available; there is nothing to share or to mark as favorite until the
+        // place is loaded.
+        binding.placeActions.isVisible = state is DetailUiState.Content
 
         when (state) {
             is DetailUiState.Loading -> Unit
@@ -121,6 +127,10 @@ class PlaceDetailFragment : Fragment() {
 
         // Optional fields: hide the view instead of showing an empty line.
         bindOptionalText(textAddress, content.address)
+        bindOptionalText(
+            textSchedule,
+            scheduleText(requireContext(), content.opensAt, content.closesAt, content.startsAt, content.endsAt),
+        )
         bindOptionalText(textDescription, content.description)
         bindOptionalText(textCreatedBy, content.creatorName?.let { getString(R.string.detail_created_by, it) })
 
@@ -137,6 +147,32 @@ class PlaceDetailFragment : Fragment() {
     private fun bindOptionalText(view: android.widget.TextView, text: String?) {
         view.text = text.orEmpty()
         view.visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE
+    }
+
+    /** The place on the screen, or null while it is loading or could not be loaded. */
+    private fun shownContent(): DetailContent? =
+        (viewModel.state.value as? DetailUiState.Content)?.content
+
+    /**
+     * Opens the route in the Google Maps app. Without that app the same link is opened by any
+     * app that can show it, usually the browser.
+     */
+    private fun openDirections(content: DetailContent) {
+        val intent = directionsIntent(content.latitude, content.longitude)
+        try {
+            startActivity(Intent(intent).setPackage(GOOGLE_MAPS_PACKAGE))
+        } catch (_: ActivityNotFoundException) {
+            try {
+                startActivity(intent)
+            } catch (_: ActivityNotFoundException) {
+                Snackbar.make(binding.root, R.string.detail_error_no_app, Snackbar.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    /** The system's share sheet lets the user choose the app; it also handles "no app found". */
+    private fun sharePlace(content: DetailContent) {
+        startActivity(Intent.createChooser(shareIntent(requireContext(), content), getString(R.string.detail_button_share)))
     }
 
     /** Filled green heart = favorite, outlined dark heart = not one. */

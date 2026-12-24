@@ -45,4 +45,8 @@ data class PlaceDetailDto(
     val reviewCount: Int,
     val photos: List<PhotoDto>,
     val reviews: List<ReviewDto>,
+    val opensAt: String? = null,
+    val closesAt: String? = null,
+    val startsAt: String? = null,
+    val endsAt: String? = null,
 )

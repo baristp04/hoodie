@@ -12,12 +12,20 @@
     <string name="title_explore">Keşfet</string>
     <string name="title_place_detail">Mekan Detayı</string>
     <string name="title_add_place">Mekan Ekle</string>
-    <string name="title_saved_places">Kaydedilenler</string>
+    <string name="title_edit_place">Mekanı Düzenle</string>
+    <string name="title_saved_places">Kaydedilenler ve Profil</string>
 
     <!-- Rating of a place, shared by the map panel, the detail screen and saved places.
          %1$s is the average already formatted with a decimal comma (see DetailFormat.kt). -->
     <string name="place_rating_none">Henüz puan yok</string>
     <string name="place_rating_format">%1$s ★ · %2$d yorum</string>
+
+    <!-- Opening hours and event dates, shared by the same screens (see ScheduleFormat.kt) -->
+    <string name="schedule_open">Açık</string>
+    <string name="schedule_closed">Kapalı</string>
+    <string name="schedule_always_open">24 saat açık</string>
+    <string name="schedule_event_over">Sona erdi</string>
+    <string name="schedule_event_last_day">Son gün: %1$s</string>
 
     <!-- Place detail (Person C): details, photo, rating, reviews, review form and favorite button -->
     <string name="detail_loading">Mekan yükleniyor…</string>
@@ -34,6 +42,11 @@
     <string name="detail_created_by">Ekleyen: %1$s</string>
     <string name="detail_button_favorite_add">Favorilere ekle</string>
     <string name="detail_button_favorite_remove">Favorilerden çıkar</string>
+    <string name="detail_button_directions">Yol tarifi al</string>
+    <string name="detail_button_share">Mekanı paylaş</string>
+    <!-- Shared text: name (category) on the first line; see PlaceIntents.kt for the others -->
+    <string name="detail_share_title">%1$s (%2$s)</string>
+    <string name="detail_error_no_app">Bunu açabilecek bir uygulama bulunamadı.</string>
     <string name="detail_favorite_added">Favorilere eklendi.</string>
     <string name="detail_favorite_removed">Favorilerden çıkarıldı.</string>
     <string name="detail_favorite_queued">Bağlantı yok: değişiklik cihaza kaydedildi, bağlantı gelince eşitlenecek.</string>
@@ -53,7 +66,19 @@
     <string name="detail_review_item_rating">%1$d / 5</string>
 
     <!-- Saved places (Person C): offline favorites list -->
-    <string name="saved_menu_open">Kaydedilenler</string>
+    <string name="saved_menu_open">Kaydedilenler ve profil</string>
+    <string name="saved_tab_favorites">Favoriler</string>
+    <string name="saved_tab_own">Eklediklerim</string>
+    <string name="saved_own_empty">Henüz mekan veya etkinlik eklemedin. Haritadaki “Mekan ekle” düğmesiyle ekleyebilirsin.</string>
+    <string name="saved_own_error">Eklediğin mekanlar yüklenemedi. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="saved_own_options">%1$s için seçenekler</string>
+    <string name="saved_own_edit">Düzenle</string>
+    <string name="saved_own_delete">Sil</string>
+    <string name="saved_delete_title">Mekan silinsin mi?</string>
+    <string name="saved_delete_message">“%1$s” herkes için silinecek. Fotoğrafları ve yorumları da silinir; bu işlem geri alınamaz.</string>
+    <string name="saved_delete_cancel">Vazgeç</string>
+    <string name="saved_delete_done">Mekan silindi.</string>
+    <string name="saved_delete_failed">Mekan silinemedi. Bağlantını kontrol edip tekrar dene.</string>
     <string name="saved_empty">Henüz favori mekanın yok. Bir mekanın detayında favori düğmesine dokun.</string>
     <string name="saved_button_sync">Eşitle</string>
     <string name="saved_sync_failed">Sunucuyla eşitlenemedi. Cihazdaki kopya gösteriliyor.</string>
@@ -100,6 +125,9 @@
     <string name="explore_osm_attribution">© OpenStreetMap contributors</string>
     <string name="explore_button_location">Konumumu bul</string>
     <string name="explore_button_search_area">Bu bölgede ara</string>
+    <string name="explore_search_hint">Mekan ara</string>
+    <string name="explore_button_clear_search">Aramayı temizle</string>
+    <string name="explore_filter_all">Tümü</string>
     <string name="explore_button_add_place">Mekan ekle</string>
     <string name="explore_button_more">Diğer seçenekler</string>
     <string name="explore_button_location_settings">Konumu aç</string>
@@ -118,6 +146,14 @@
         <item quantity="one">Aranan bölgenin 2 km çevresinde %1$d mekan bulundu.</item>
         <item quantity="other">Aranan bölgenin 2 km çevresinde %1$d mekan bulundu.</item>
     </plurals>
+    <string name="explore_places_empty_category">Bu bölgenin 2 km çevresinde bu kategoride mekan bulunamadı. Başka bir kategori seç veya başka bir bölge ara.</string>
+    <!-- With a text in the search bar; %2$s (or %1$s) is that text -->
+    <plurals name="explore_search_count">
+        <item quantity="one">“%2$s” için 20 km çevrede %1$d mekan bulundu.</item>
+        <item quantity="other">“%2$s” için 20 km çevrede %1$d mekan bulundu.</item>
+    </plurals>
+    <string name="explore_search_empty">“%1$s” için 20 km çevrede mekan bulunamadı. Başka bir kelime dene.</string>
+    <string name="explore_search_empty_category">“%1$s” için 20 km çevrede bu kategoride mekan bulunamadı. Başka bir kelime dene veya “Tümü”nü seç.</string>
     <!-- Distance from the user to the selected place -->
     <string name="explore_distance_meters">%1$d m</string>
     <string name="explore_distance_kilometers">%1$s km</string>
@@ -136,11 +172,32 @@
     <string name="add_example_address">Mahalle, sokak ve kapı numarası</string>
     <string name="add_example_description">Mekan hakkında kısa bir not ekle…</string>
     <string name="add_category_cafe">Kafe</string>
+    <string name="add_category_workspace">Çalışma alanı</string>
+    <string name="add_category_concert">Konser</string>
+    <string name="add_category_exhibition">Sergi</string>
     <string name="add_category_restaurant">Restoran</string>
     <string name="add_category_park">Park</string>
     <string name="add_category_museum">Müze</string>
     <string name="add_category_school">Okul</string>
     <string name="add_category_other">Diğer</string>
+    <!-- Opening hours of a place -->
+    <string name="add_hours_title">Çalışma saatleri (isteğe bağlı)</string>
+    <string name="add_hours_hint">Her gün için geçerlidir. 24 saat açıksa iki saati aynı seç.</string>
+    <string name="add_schedule_opens">Açılış</string>
+    <string name="add_schedule_closes">Kapanış</string>
+    <!-- Start and end of an event -->
+    <string name="add_event_start_title">Etkinlik başlangıcı *</string>
+    <string name="add_event_end_title">Etkinlik bitişi (isteğe bağlı)</string>
+    <string name="add_schedule_start_date">Başlangıç tarihi</string>
+    <string name="add_schedule_start_time">Başlangıç saati</string>
+    <string name="add_schedule_end_date">Bitiş tarihi</string>
+    <string name="add_schedule_end_time">Bitiş saati</string>
+    <string name="add_schedule_clear">Temizle</string>
+    <string name="add_error_hours_incomplete">Açılış ve kapanış saatini birlikte seç.</string>
+    <string name="add_error_start_required">Etkinliğin başlangıç tarihini ve saatini seç.</string>
+    <string name="add_error_end_incomplete">Bitiş tarihini ve saatini birlikte seç.</string>
+    <string name="add_error_end_before_start">Bitiş, başlangıçtan sonra olmalı.</string>
+    <string name="add_error_event_over">Bu etkinlik sona ermiş. İleri bir tarih seç.</string>
     <string name="add_location_title">Konum</string>
     <string name="add_location_hint">Mekanın konumunu seçmek için haritada bir noktaya dokun.</string>
     <string name="add_location_map_description">Mekan konumu seçme haritası</string>
@@ -154,6 +211,7 @@
     <string name="add_button_change_photo">Fotoğrafı değiştir</string>
     <string name="add_button_remove_photo">Kaldır</string>
     <string name="add_button_save">Mekanı kaydet</string>
+    <string name="add_button_save_changes">Değişiklikleri kaydet</string>
     <string name="add_button_retry_photo">Fotoğrafı tekrar yükle</string>
     <string name="add_button_finish_without_photo">Fotoğrafsız tamamla</string>
     <string name="add_status_reading_photo">Fotoğraf hazırlanıyor…</string>
@@ -161,6 +219,9 @@
     <string name="add_status_uploading">Fotoğraf yükleniyor…</string>
     <string name="add_place_saved_photo_pending">Mekan kaydedildi. Fotoğraf yükleyebilir veya fotoğrafsız tamamlayabilirsin.</string>
     <string name="add_success">Mekan eklendi.</string>
+    <string name="add_edit_success">Değişiklikler kaydedildi.</string>
+    <string name="add_error_edit_network">Sunucuya bağlanılamadı. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="add_error_edit_missing">Bu mekan silinmiş veya düzenleme yetkin yok.</string>
     <string name="add_error_name_required">Mekan adını gir.</string>
     <string name="add_error_name_length">Mekan adı 1–200 geçerli karakter olmalı.</string>
     <string name="add_error_category_required">Bir kategori seç.</string>

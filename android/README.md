@@ -37,9 +37,9 @@ android/
          ├─ ui/                One package per screen: XxxFragment + XxxViewModel
          │  ├─ auth/           Login / register
          │  ├─ explore/        Map and nearby places
-         │  ├─ detail/         Place detail (+ ReviewAdapter)
-         │  ├─ add/            Add a place
-         │  ├─ saved/          Saved places (+ SavedPlacesAdapter)
+         │  ├─ detail/         Place detail (+ ReviewAdapter); ScheduleFormat: opening hours, event dates
+         │  ├─ add/            Add a place, or change an own one
+         │  ├─ saved/          Profile, favorites and own places (+ SavedPlacesAdapter)
          │  └─ map/            MapSetup.kt: osmdroid settings shared by explore/ and add/ (no screen)
          └─ util/              TokenStore (login token), FieldError (error text of a form field)
 ```

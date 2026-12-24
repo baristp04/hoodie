@@ -30,6 +30,9 @@ val TURKISH: Locale = Locale.forLanguageTag("tr-TR")
 @StringRes
 fun categoryLabelRes(category: String): Int = when (category) {
     "cafe" -> R.string.add_category_cafe
+    "workspace" -> R.string.add_category_workspace
+    "concert" -> R.string.add_category_concert
+    "exhibition" -> R.string.add_category_exhibition
     "restaurant" -> R.string.add_category_restaurant
     "park" -> R.string.add_category_park
     "museum" -> R.string.add_category_museum
@@ -41,6 +44,9 @@ fun categoryLabelRes(category: String): Int = when (category) {
 @DrawableRes
 fun categoryIconRes(category: String): Int = when (category) {
     "cafe" -> R.drawable.ic_category_cafe
+    "workspace" -> R.drawable.ic_category_workspace
+    "concert" -> R.drawable.ic_category_concert
+    "exhibition" -> R.drawable.ic_category_exhibition
     "restaurant" -> R.drawable.ic_category_restaurant
     "park" -> R.drawable.ic_category_park
     "museum" -> R.drawable.ic_category_museum

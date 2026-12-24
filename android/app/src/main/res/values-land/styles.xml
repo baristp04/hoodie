@@ -4,4 +4,21 @@
     <style name="Widget.Hoodie.MapButtonGroup" parent="">
         <item name="android:orientation">horizontal</item>
     </style>
+
+    <!-- The filters and "Bu bölgede ara" share one row, so more of the low map stays visible -->
+    <style name="Widget.Hoodie.MapFilterGroup" parent="">
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+    </style>
+
+    <style name="Widget.Hoodie.MapChipRow" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+    </style>
+
+    <style name="Widget.Hoodie.Button.Floating.Pill.SearchArea">
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:layout_marginEnd">16dp</item>
+    </style>
 </resources>

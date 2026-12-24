@@ -2,7 +2,7 @@
 <!--
     Navigation graph: the screens (destinations) and the transitions between them (actions).
     Flow: Login -> Explore -> (Detail | Add place | Saved places)
-    A place's detail can also be opened from Saved places.
+    A place's detail can also be opened from Saved places, and an own place can be edited there.
     Navigating from a Fragment: findNavController().navigate(R.id.action_..., bundle)
 
     startDestination below is only the default. MainActivity replaces it when the app
@@ -59,8 +59,15 @@
     <fragment
         android:id="@+id/addPlaceFragment"
         android:name="com.hoodie.app.ui.add.AddPlaceFragment"
-        android:label="@string/title_add_place"
-        tools:layout="@layout/fragment_add_place" />
+        android:label="{titleRes}"
+        tools:layout="@layout/fragment_add_place">
+        <!-- The title: "Mekan Ekle", or "Mekanı Düzenle" when an own place is changed. The other
+             arguments are optional; see AddPlaceNavigation.kt. -->
+        <argument
+            android:name="titleRes"
+            android:defaultValue="@string/title_add_place"
+            app:argType="reference" />
+    </fragment>
 
     <fragment
         android:id="@+id/savedPlacesFragment"
@@ -70,6 +77,9 @@
         <action
             android:id="@+id/action_saved_to_detail"
             app:destination="@id/placeDetailFragment" />
+        <action
+            android:id="@+id/action_saved_to_edit"
+            app:destination="@id/addPlaceFragment" />
     </fragment>
 
 </navigation>

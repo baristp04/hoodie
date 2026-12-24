@@ -30,6 +30,11 @@ data class FavoritePlaceEntity(
     val savedAt: Long,
     /** One of SYNC_SYNCED, SYNC_PENDING_ADD, SYNC_PENDING_REMOVE. */
     val syncState: Int = SYNC_SYNCED,
+    /** Opening hours of a place or dates of an event, as in PlaceDto. */
+    val opensAt: String? = null,
+    val closesAt: String? = null,
+    val startsAt: String? = null,
+    val endsAt: String? = null,
 ) {
     companion object {
         /** The server has the same state as this row. */
@@ -64,4 +69,8 @@ fun PlaceDto.toEntity(
     coverPhotoUrl = coverPhotoUrl,
     savedAt = savedAt,
     syncState = syncState,
+    opensAt = opensAt,
+    closesAt = closesAt,
+    startsAt = startsAt,
+    endsAt = endsAt,
 )

@@ -2,12 +2,16 @@ package com.hoodie.app.data.repo
 
 import com.hoodie.app.data.remote.ApiClient
 import com.hoodie.app.data.remote.apiCall
-import com.hoodie.app.data.remote.dto.CreatePlaceRequest
 import com.hoodie.app.data.remote.dto.CreateReviewRequest
 import com.hoodie.app.data.remote.dto.PhotoDto
 import com.hoodie.app.data.remote.dto.PlaceDetailDto
 import com.hoodie.app.data.remote.dto.PlaceDto
+import com.hoodie.app.data.remote.dto.PlaceRequest
 import com.hoodie.app.data.remote.dto.ReviewDto
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 
@@ -40,9 +44,22 @@ class PlaceRepository {
      * generated ID for the next photo upload or navigation step. The shared apiCall
      * converts HTTP and connection failures into ApiError for the add-place screen.
      */
-    suspend fun createPlace(request: CreatePlaceRequest): Result<PlaceDetailDto> = apiCall {
+    suspend fun createPlace(request: PlaceRequest): Result<PlaceDetailDto> = apiCall {
         ApiClient.placeApi.createPlace(request)
     }
+
+    /** The places and events that the signed-in user has added, newest first. */
+    suspend fun ownPlaces(): Result<List<PlaceDto>> = apiCall { ApiClient.placeApi.getOwnPlaces() }
+
+    /** Replaces all fields of an own place; screens that show it are told through [changes]. */
+    suspend fun updatePlace(placeId: Long, request: PlaceRequest): Result<PlaceDetailDto> = apiCall {
+        ApiClient.placeApi.updatePlace(placeId, request)
+    }.onSuccess { _changes.emit(Unit) }
+
+    /** Deletes an own place for everybody, together with its photos and reviews. */
+    suspend fun deletePlace(placeId: Long): Result<Unit> = apiCall {
+        ApiClient.placeApi.deletePlace(placeId)
+    }.onSuccess { _changes.emit(Unit) }
 
     /**
      * Upload one photo to an existing place using the same authenticated client.
@@ -52,7 +69,7 @@ class PlaceRepository {
     suspend fun uploadPhoto(placeId: Long, fileName: String, body: RequestBody): Result<PhotoDto> = apiCall {
         val part = MultipartBody.Part.createFormData("photo", fileName, body)
         ApiClient.placeApi.uploadPhoto(placeId, part)
-    }
+    }.onSuccess { _changes.emit(Unit) }
 
     /**
      * Person C: loads one place with its photos and reviews for the detail screen.
@@ -69,5 +86,14 @@ class PlaceRepository {
     suspend fun addReview(placeId: Long, rating: Int, comment: String?): Result<ReviewDto> = apiCall {
         val cleanComment = comment?.trim()?.takeIf { it.isNotEmpty() }
         ApiClient.placeApi.addReview(placeId, CreateReviewRequest(rating, cleanComment))
+    }
+
+    companion object {
+        // One flow for all instances of the repository. extraBufferCapacity: a change is not
+        // lost while a collector is still busy with the previous one.
+        private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+        /** Emits after a place was changed or deleted, so lists loaded earlier can be refreshed. */
+        val changes: SharedFlow<Unit> = _changes.asSharedFlow()
     }
 }
