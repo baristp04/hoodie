@@ -50,8 +50,15 @@ class SavedPlacesFragment : Fragment() {
         binding.recycler.limitContentWidth()
 
         val adapter = SavedPlacesAdapter { placeId ->
-            // The detail screen reads the id from the "placeId" argument.
-            findNavController().navigate(R.id.action_saved_to_detail, bundleOf("placeId" to placeId))
+            val nav = findNavController()
+            // A second tap can arrive after the first one already moved us to the detail screen;
+            // navigating from there would crash. Navigate only while this screen is still shown.
+            if (nav.currentDestination?.id == R.id.savedPlacesFragment) {
+                nav.navigate(
+                    R.id.action_saved_to_detail,
+                    Bundle().apply { putLong("placeId", placeId) },
+                )
+            }
         }
         binding.recycler.layoutManager = LinearLayoutManager(requireContext())
         binding.recycler.adapter = adapter

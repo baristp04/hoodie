@@ -10,7 +10,9 @@ or on a physical device. The backend must be running and `API_BASE_URL` must rea
 - `FavoriteRepository.sync()` sends pending changes, then replaces the synced rows with
   `GET /favorites`. It runs when the saved places screen opens, after login, and when the
   network comes back (`ConnectivityManager` callback started in `HoodieApp`).
-- On logout the local table is emptied, so another user never sees it.
+- Every row belongs to one user (`ownerId`) and only the signed-in user's rows are read or sent.
+  Logging out deletes nothing: another user on the same phone does not see the rows, and unsent
+  changes are sent when their own user logs in again.
 
 ## Test cases
 
@@ -33,9 +35,16 @@ Preparation: log in, open a place from the map, make sure it loads.
 | 13 | Write a review (rating + text), then a rating-only review | Both appear at the top of the list; the average rating updates | Passed
 | 14 | Send a review without choosing a rating | Snackbar asks for a rating; nothing is sent | Passed
 
+## Automated tests
+
+`cd android && ./gradlew testDebugUnitTest` runs `FavoriteRepositoryTest` on the computer (no
+emulator or backend needed; the first run downloads Robolectric). It covers case 12, unsent changes
+when another user logs in, an account change during a sync, and tapping the heart twice on a slow
+network.
+
 ## Known limits
 
-- A favorite change made offline is lost if the token expires (401) before the network
-  returns, because the token deletion logs the user out and the table is emptied.
+- A favorite change made offline is not sent while its user is logged out (also after a 401,
+  which logs the user out). It is sent when the same user logs in again on that phone.
 - Opening the detail of a non-favorite place needs a connection.
 - A place deleted on the server is dropped from the list at the next sync.

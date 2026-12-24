@@ -86,4 +86,8 @@ dependencies {
     // Image loading
     implementation(libs.coil)
     implementation(libs.coil.network.okhttp)
+
+    // Tests that run on the computer: ./gradlew testDebugUnitTest
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
 }
