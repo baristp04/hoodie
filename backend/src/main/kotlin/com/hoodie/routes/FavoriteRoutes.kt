@@ -2,6 +2,7 @@ package com.hoodie.routes
 
 import com.hoodie.db.Favorites
 import com.hoodie.db.Places
+import com.hoodie.db.Users
 import com.hoodie.models.FavoriteRequest
 import com.hoodie.plugins.ApiException
 import com.hoodie.plugins.JWT_AUTH
@@ -26,8 +27,8 @@ import org.jetbrains.exposed.v1.jdbc.select
  * Favorite routes (see docs/API.md, section "Favorites"). All of them need a JWT.
  * Owner: Person C.
  *
- * The user is always taken from the verified token (call.userId()), never from the
- * request, so nobody can read or change another user's favorites.
+ * The user is always taken from the verified token (call.userId()), never from the request,
+ * so nobody can read or change another user's favorites.
  */
 fun Route.favoriteRoutes() {
     authenticate(JWT_AUTH) {
@@ -38,13 +39,18 @@ fun Route.favoriteRoutes() {
                 call.respond(dbQuery { loadFavoritePlaces(userId) })
             }
 
-            // Adds a place. 404 when the place does not exist; 204 even when it is already a
-            // favorite. The composite primary key (user_id, place_id) prevents duplicates and
-            // INSERT ... ON CONFLICT DO NOTHING keeps a double tap from becoming a 500.
+            // Adds a place. 401 when the token's user no longer exists, 404 when the place does
+            // not exist, 204 even when it is already a favorite (the composite primary key and
+            // INSERT ... ON CONFLICT DO NOTHING keep a double tap from becoming a 500).
             post {
                 val userId = call.userId()
                 val request = call.receive<FavoriteRequest>()
                 dbQuery {
+                    // A token can outlive its user; without this check the insert fails on the
+                    // foreign key and the client gets a 500.
+                    if (Users.select(Users.id).where { Users.id eq userId }.empty()) {
+                        throw ApiException(HttpStatusCode.Unauthorized, "Invalid or expired token")
+                    }
                     val exists = !Places.select(Places.id).where { Places.id eq request.placeId }.empty()
                     if (!exists) throw ApiException(HttpStatusCode.NotFound, "Place not found")
                     Favorites.insertIgnore {
@@ -55,8 +61,8 @@ fun Route.favoriteRoutes() {
                 call.respond(HttpStatusCode.NoContent)
             }
 
-            // Removes a place. 204 even when it was not a favorite (the call is idempotent),
-            // 400 when placeId is not a number.
+            // Removes a place. 204 even when it was not a favorite (idempotent), 400 when the id
+            // is not a number.
             delete("/{placeId}") {
                 val userId = call.userId()
                 val placeId = call.parameters["placeId"]?.toLongOrNull()

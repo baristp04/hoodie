@@ -8,63 +8,81 @@ import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Data access object (DAO) for the favorite_places table. Owner: Person C.
- * Room generates the implementation of this interface at build time (KSP).
+ * Data access object for the favorite_places table. Owner: Person C.
  *
- * Rows with syncState = SYNC_PENDING_REMOVE are "deleted but not yet confirmed by the
- * server", so every query that feeds the UI leaves them out.
+ * Every query takes the user's id, so one user's rows are never read as another's.
+ * Rows with syncState = SYNC_PENDING_REMOVE are hidden from the UI-facing queries.
  */
 @Dao
 interface FavoriteDao {
 
-    /** The favorites shown on the saved places screen, newest first. Updates automatically. */
-    @Query("SELECT * FROM favorite_places WHERE syncState != 2 ORDER BY savedAt DESC, id DESC")
-    fun observeAll(): Flow<List<FavoritePlaceEntity>>
+    /** The favorites of [owner] shown on the saved places screen, newest first. */
+    @Query(
+        "SELECT * FROM favorite_places WHERE ownerId = :owner AND syncState != 2 " +
+            "ORDER BY savedAt DESC, id DESC",
+    )
+    fun observeAll(owner: Long): Flow<List<FavoritePlaceEntity>>
 
-    /** True while the place is a favorite (and not waiting to be removed). */
-    @Query("SELECT EXISTS(SELECT 1 FROM favorite_places WHERE id = :id AND syncState != 2)")
-    fun observeIsFavorite(id: Long): Flow<Boolean>
+    /** True while the place is a favorite of [owner] (and not waiting to be removed). */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM favorite_places " +
+            "WHERE ownerId = :owner AND id = :id AND syncState != 2)",
+    )
+    fun observeIsFavorite(owner: Long, id: Long): Flow<Boolean>
 
-    /** One row by id, including rows that wait to be removed. */
-    @Query("SELECT * FROM favorite_places WHERE id = :id")
-    suspend fun getById(id: Long): FavoritePlaceEntity?
+    /** One row of [owner], including rows that wait to be removed. */
+    @Query("SELECT * FROM favorite_places WHERE ownerId = :owner AND id = :id")
+    suspend fun getById(owner: Long, id: Long): FavoritePlaceEntity?
 
-    /** Rows whose last change has not reached the server yet (syncState is not SYNCED). */
-    @Query("SELECT * FROM favorite_places WHERE syncState != 0")
-    suspend fun getPending(): List<FavoritePlaceEntity>
+    /** Rows of [owner] whose last change has not reached the server yet. */
+    @Query("SELECT * FROM favorite_places WHERE ownerId = :owner AND syncState != 0")
+    suspend fun getPending(owner: Long): List<FavoritePlaceEntity>
 
-    /** Inserts a row or replaces the one with the same id. */
+    /** Inserts a row or replaces the one with the same (ownerId, id). */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(place: FavoritePlaceEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(places: List<FavoritePlaceEntity>)
 
-    @Query("DELETE FROM favorite_places WHERE id = :id")
-    suspend fun delete(id: Long)
+    @Query("DELETE FROM favorite_places WHERE ownerId = :owner AND id = :id")
+    suspend fun delete(owner: Long, id: Long)
 
-    /** Marks a row as known by the server, after a successful POST or DELETE. */
-    @Query("UPDATE favorite_places SET syncState = 0 WHERE id = :id")
-    suspend fun markSynced(id: Long)
+    /** Marks a row as known by the server, after a successful POST. */
+    @Query("UPDATE favorite_places SET syncState = 0 WHERE ownerId = :owner AND id = :id")
+    suspend fun markSynced(owner: Long, id: Long)
 
-    /** Deletes every row that matches the server (used before storing a fresh server list). */
-    @Query("DELETE FROM favorite_places WHERE syncState = 0")
-    suspend fun deleteSynced()
+    /** Deletes the synced rows of [owner] before a fresh server list is stored. */
+    @Query("DELETE FROM favorite_places WHERE ownerId = :owner AND syncState = 0")
+    suspend fun deleteSynced(owner: Long)
+
+    /**
+     * Deletes the rows of every user except [owner]. Runs at login, so rows left behind by
+     * an earlier user (for example a sync that was still running at logout) are removed.
+     */
+    @Query("DELETE FROM favorite_places WHERE ownerId != :owner")
+    suspend fun deleteOthers(owner: Long)
 
     /** Empties the table (used when the user logs out). */
     @Query("DELETE FROM favorite_places")
     suspend fun clear()
 
     /**
-     * Replaces everything that matches the server with the fresh list from GET /favorites.
-     * Rows with an unsent local change are kept, and so is their local state: the server
-     * list is ignored for those ids. Runs as one transaction, so the screen never sees a
-     * half-updated table (for example an empty list between the delete and the insert).
+     * Replaces the synced rows of [owner] with the fresh list from GET /favorites. Rows with
+     * an unsent local change are kept as they are. One transaction, so the screen never sees
+     * a half-updated table.
      */
-    @Transaction
-    suspend fun replaceSynced(fromServer: List<FavoritePlaceEntity>) {
-        val pendingIds = getPending().map { it.id }.toSet()
-        deleteSynced()
+        @Transaction
+    suspend fun replaceSynced(owner: Long, fromServer: List<FavoritePlaceEntity>) {
+        val pendingIds = getPending(owner).map { it.id }.toSet()
+        deleteSynced(owner)
         upsertAll(fromServer.filter { it.id !in pendingIds })
     }
+
+    /**
+     * Logout: removes the rows of [owner] that the server already has. Rows with an unsent
+     * change are kept, so they are sent when the same user logs in again.
+     */
+    @Query("DELETE FROM favorite_places WHERE ownerId = :owner AND syncState = 0")
+    suspend fun deleteAllSynced(owner: Long)
 }

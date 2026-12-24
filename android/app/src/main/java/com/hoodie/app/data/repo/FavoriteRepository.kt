@@ -3,6 +3,9 @@ package com.hoodie.app.data.repo
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.util.Base64
 import com.hoodie.app.data.local.AppDatabase
 import com.hoodie.app.data.local.FavoriteDao
 import com.hoodie.app.data.local.FavoritePlaceEntity
@@ -17,37 +20,29 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.json.JSONObject
 import retrofit2.Response
-import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 
 /** What happened to a favorite change made by the user. */
 enum class FavoriteOutcome {
     /** The server accepted the change. */
     SYNCED,
 
-    /** The server could not be reached; the change is saved on the device and will be sent later. */
+    /** The server could not be reached; the change is saved on the device and sent later. */
     QUEUED_OFFLINE,
 }
 
 /**
- * Favorite operations: keeps the backend and the local Room database in step.
- * Owner: Person C.
+ * Favorite operations: keeps the backend and the local Room database in step. Owner: Person C.
  *
- * The repository layer hides from the ViewModels where the data comes from
- * (network or local database), so screens only ask for results.
- *
- * How offline use works ("local first"):
- *  - Screens only READ from Room ([favorites], [isFavorite]); Room notifies them when a row changes.
- *  - A change (add or remove) is written to Room first, marked as "pending", and then sent to
- *    the server. If the server answers, the row is marked as synced (or deleted when it was a
- *    removal). If there is no connection, the row simply stays pending.
- *  - [sync] sends every pending change and then replaces the synced rows with the server's
- *    list, so the device also learns about favorites added or removed on another device.
- *    It runs when a screen opens, when the user logs in and when the network comes back.
+ * Local first: a change is written to Room at once, marked pending, and then sent. Screens only
+ * read from Room. Every row belongs to one user ([FavoritePlaceEntity.ownerId]); the current
+ * user is read from the token, and rows of other users are never sent or shown.
  */
 class FavoriteRepository(
     private val dao: FavoriteDao,
@@ -55,98 +50,133 @@ class FavoriteRepository(
 ) {
 
     /**
-     * Serializes everything that talks to the server about favorites. Without it a sync that
-     * is running when the user taps the heart could overwrite the tap with an older server list.
+     * Serializes the calls to the server about favorites (push and sync). Room writes do NOT
+     * wait for it, so a tap is always stored even while a sync is running.
      */
     private val lock = Mutex()
 
-    /** All favorites for the saved places screen, newest first. Works without a connection. */
-    val favorites: Flow<List<FavoritePlaceEntity>> = dao.observeAll()
+    /**
+     * The favorites of the signed-in user, newest first. Switches to an empty list on logout and
+     * to the new user's rows on login.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val favorites: Flow<List<FavoritePlaceEntity>> =
+        TokenStore.isLoggedIn.flatMapLatest { loggedIn ->
+            if (loggedIn) dao.observeAll(currentUserId()) else flowOf(emptyList<FavoritePlaceEntity>())
+        }
 
-    /** Whether the place is a favorite; the detail screen's heart button follows this. */
-    fun isFavorite(placeId: Long): Flow<Boolean> = dao.observeIsFavorite(placeId)
+    /** Whether the place is a favorite of the signed-in user; the heart button follows this. */
+    fun isFavorite(placeId: Long): Flow<Boolean> = dao.observeIsFavorite(currentUserId(), placeId)
 
     /**
-     * The stored copy of a favorite place, or null. The detail screen shows it when the
-     * server cannot be reached, so a favorite can still be opened offline.
+     * The stored copy of a favorite place, or null. The detail screen shows it when the server
+     * cannot be reached.
      */
     suspend fun getCached(placeId: Long): FavoritePlaceEntity? =
-        dao.getById(placeId)?.takeIf { it.syncState != FavoritePlaceEntity.SYNC_PENDING_REMOVE }
+        dao.getById(currentUserId(), placeId)
+            ?.takeIf { it.syncState != FavoritePlaceEntity.SYNC_PENDING_REMOVE }
 
     /**
-     * Adds or removes a favorite. The change is always stored on the device; the result only
-     * says whether the server already knows about it ([FavoriteOutcome.QUEUED_OFFLINE] otherwise).
+     * Adds or removes a favorite. The change is stored on the device before anything else; the
+     * result only says whether the server already knows about it.
      */
-    suspend fun setFavorite(place: FavoritePlaceEntity, favorite: Boolean): FavoriteOutcome = lock.withLock {
+    suspend fun setFavorite(place: FavoritePlaceEntity, favorite: Boolean): FavoriteOutcome {
+        val owner = currentUserId()
+        // Screens only open for signed-in users, so this does not normally happen. Nothing is
+        // stored without an owner.
+        if (owner == 0L) return FavoriteOutcome.QUEUED_OFFLINE
+
+        // 1) Write to Room first. No lock here: a running sync never delays the user's tap.
         if (favorite) {
             dao.upsert(
                 place.copy(
+                    ownerId = owner,
                     savedAt = System.currentTimeMillis(),
                     syncState = FavoritePlaceEntity.SYNC_PENDING_ADD,
                 ),
             )
         } else {
             // The row stays (hidden from the lists) until the server confirms the removal.
-            val existing = dao.getById(place.id) ?: return@withLock FavoriteOutcome.SYNCED
+            val existing = dao.getById(owner, place.id) ?: return FavoriteOutcome.SYNCED
             dao.upsert(existing.copy(syncState = FavoritePlaceEntity.SYNC_PENDING_REMOVE))
         }
-        val row = dao.getById(place.id)
-        if (row == null || push(row)) FavoriteOutcome.SYNCED else FavoriteOutcome.QUEUED_OFFLINE
+
+        // 2) Send. Re-read the row inside the lock, so a sync that ran meanwhile is taken into
+        //    account. If the caller leaves now, the row stays pending and sync() sends it later.
+        val sent = lock.withLock {
+            val current = dao.getById(owner, place.id)
+            current == null || push(current)
+        }
+        return if (sent) FavoriteOutcome.SYNCED else FavoriteOutcome.QUEUED_OFFLINE
     }
 
     /**
-     * Sends the pending changes, then replaces the synced rows with GET /favorites.
-     * Fails (without touching the saved list) when there is no token or no connection.
+     * Sends the pending changes of the signed-in user, then replaces his synced rows with
+     * GET /favorites. Fails (without touching the saved list) when there is no token or no
+     * connection.
      */
     suspend fun sync(): Result<Unit> = lock.withLock {
-        if (TokenStore.getToken() == null) {
+        val owner = currentUserId()
+        if (TokenStore.getToken() == null || owner == 0L) {
             return@withLock Result.failure(IllegalStateException("Not logged in"))
         }
-        // 1) Push local changes first, so the list we pull next already contains them.
-        dao.getPending().forEach { push(it) }
+        // 1) Push local changes first, so the list pulled next already contains them.
+        dao.getPending(owner).forEach { push(it) }
 
-        // 2) Pull the server's list. Rows that still have an unsent change are kept as they are.
+        // 2) Pull the server's list. Rows with an unsent change are kept as they are.
         apiCall { api.getFavorites() }.map { places ->
-            // The server list is newest first; give each row a slightly smaller savedAt
-            // so the same order is kept when Room sorts by savedAt.
+            // The server list is newest first; a slightly smaller savedAt per row keeps that order.
             val base = System.currentTimeMillis()
-            dao.replaceSynced(places.mapIndexed { index, place -> place.toEntity(savedAt = base - index) })
+            dao.replaceSynced(
+                owner,
+                places.mapIndexed { index, place -> place.toEntity(savedAt = base - index, ownerId = owner) },
+            )
         }
     }
 
-    /** Deletes the local copy, e.g. when the user logs out, so the next user does not see it. */
-    suspend fun clearLocal() = lock.withLock { dao.clear() }
+    /** Deletes the local rows, e.g. at logout. */
+    /** Logout: removes the synced rows of the signed-in user. Unsent changes stay. */
+    suspend fun clearLocal() {
+        val owner = currentUserId()
+        if (owner != 0L) dao.deleteAllSynced(owner)
+    }
+
+    /** Removes the rows of users other than the signed-in one. Called at login. */
+    private suspend fun dropOtherUsers() {
+        val owner = currentUserId()
+        if (owner != 0L) dao.deleteOthers(owner)
+    }
 
     /**
      * Sends one pending change. Returns true when the row no longer needs sending.
      *  - 2xx: the server has it; the row becomes synced (add) or is deleted (remove).
-     *  - 404 on add: the place was deleted on the server; the favorite cannot exist, drop it.
+     *  - 404 on add: the place was deleted on the server, so the favorite cannot exist; drop it.
      *  - anything else (no connection, 401, 5xx): the row stays pending for the next sync.
      */
-    private suspend fun push(row: FavoritePlaceEntity): Boolean {
-        return when (row.syncState) {
-            FavoritePlaceEntity.SYNC_PENDING_ADD -> {
-                val code = statusOf { api.addFavorite(FavoriteRequest(row.id)) }
-                when {
-                    code != null && code in 200..299 -> { dao.markSynced(row.id); true }
-                    code == 404 -> { dao.delete(row.id); true }
-                    else -> false
-                }
+    private suspend fun push(row: FavoritePlaceEntity): Boolean = when (row.syncState) {
+        FavoritePlaceEntity.SYNC_PENDING_ADD -> {
+            val code = statusOf { api.addFavorite(FavoriteRequest(row.id)) }
+            when {
+                code.isSuccess() -> { dao.markSynced(row.ownerId, row.id); true }
+                code == 404 -> { dao.delete(row.ownerId, row.id); true }
+                else -> false
             }
-            FavoritePlaceEntity.SYNC_PENDING_REMOVE -> {
-                val code = statusOf { api.removeFavorite(row.id) }
-                if (code != null && code in 200..299) { dao.delete(row.id); true } else false
-            }
-            else -> true
         }
+        FavoritePlaceEntity.SYNC_PENDING_REMOVE -> {
+            val code = statusOf { api.removeFavorite(row.id) }
+            if (code.isSuccess()) { dao.delete(row.ownerId, row.id); true } else false
+        }
+        else -> true
     }
 
-    /** Runs a call that returns Response<Unit> and gives its HTTP status, or null with no connection. */
+    /** Runs a call that returns Response<Unit> and gives its HTTP status, or null without a connection. */
     private suspend fun statusOf(block: suspend () -> Response<Unit>): Int? =
         apiCall(block).fold(
             onSuccess = { it.code() },
             onFailure = { (it as? ApiError.Http)?.code },
         )
+
+    private fun Int?.isSuccess(): Boolean = this != null && this in 200..299
 
     companion object {
         private lateinit var appInstance: FavoriteRepository
@@ -160,18 +190,41 @@ class FavoriteRepository(
         }
 
         /**
+         * The id of the signed-in user, read from the "userId" claim of the stored token, or 0.
+         * The token is not verified here: the server checks it on every request, and this value
+         * only decides which local rows belong to whom.
+         */
+        private fun currentUserId(): Long {
+            val token = TokenStore.getToken() ?: return 0L
+            return try {
+                val payload = token.split(".").getOrNull(1) ?: return 0L
+                val json = String(
+                    Base64.decode(payload, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP),
+                    Charsets.UTF_8,
+                )
+                JSONObject(json).optLong("userId", 0L)
+            } catch (e: Exception) {
+                0L
+            }
+        }
+
+        /**
          * Starts the automatic synchronization (called once from HoodieApp):
-         *  - when the user is logged in (at start or after login): sync;
-         *  - when the user logs out: wipe the local copy;
-         *  - whenever the device gets a network connection again: sync, so changes made
-         *    offline reach the server without the user opening a screen.
+         *  - when a user logs in: drop other users' rows, then sync;
+         *  - when the user logs out: wipe the local table;
+         *  - when the network is validated again: sync, so offline changes reach the server.
          */
         fun startBackgroundSync(context: Context) {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
             scope.launch {
                 TokenStore.isLoggedIn.collect { loggedIn ->
-                    if (loggedIn) instance.sync() else instance.clearLocal()
+                    if (loggedIn) {
+                        instance.dropOtherUsers()
+                        instance.sync()
+                    } else {
+                        instance.clearLocal()
+                    }
                 }
             }
 
